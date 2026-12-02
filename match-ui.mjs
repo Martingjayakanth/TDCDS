@@ -197,6 +197,7 @@ export function startMatchUi() {
     if (!last || (last.closed && innings.length===1)) html+=form('innings','','Start '+(innings.length?'second':'first')+' innings');
     if (innings.length===1 && !last.closed && last.balls>0) html+=form('close','','End first innings early');
     if (m.events.length) html+=form('undo','','Undo last scoring event');
+    if (m.canRedo) html+=form('redo','','Redo last undone event');
     if (m.score.result) html+=form('submit','','Submit provisional result');
     else html+=form('submit','<input type="hidden" name="noResult" value="true">','Submit as no result');
     return html;
@@ -258,7 +259,7 @@ export function startMatchUi() {
     keep(null);correction=null;
     try {await load();notice.textContent='Current match reloaded.';} catch(error){notice.textContent=error.message;}
   };
-  const scorerActions=new Set(['toss','innings','ball','correct','undo','close','submit']);
+  const scorerActions=new Set(['toss','innings','ball','correct','undo','redo','close','submit']);
   let reconnecting=false;
   async function resumeScoring(){
     if(reconnecting || busy || !pending || !navigator.onLine || !scorerActions.has(pending.action))return;
