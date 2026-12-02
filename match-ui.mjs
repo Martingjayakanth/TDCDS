@@ -85,7 +85,9 @@ export function startMatchUi() {
   const actions=document.querySelector('#match-recovery');
   function pendingView() {
     actions.hidden=!pending;
-    if(pending) notice.textContent='A match update may still need to be saved. Retry it after reconnecting, or discard the pending update to reload the server score.';
+    if(pending) notice.textContent=navigator.onLine
+      ? 'A match update is pending. Retry it or discard it to reload the server score.'
+      : 'A match update is saved in this tab. The scorer will retry it when the connection returns.';
   }
   async function load() {
     catalog=await request('matches');
@@ -256,5 +258,25 @@ export function startMatchUi() {
     keep(null);correction=null;
     try {await load();notice.textContent='Current match reloaded.';} catch(error){notice.textContent=error.message;}
   };
-  load().catch(error=>notice.textContent=error.message);
+  const scorerActions=new Set(['toss','innings','ball','correct','undo','close','submit']);
+  let reconnecting=false;
+  async function resumeScoring(){
+    if(reconnecting || busy || !pending || !navigator.onLine || !scorerActions.has(pending.action))return;
+    const queued=pending;
+    reconnecting=true;
+    try{
+      const assigned=await request('matches?id='+encodeURIComponent(queued.id));
+      if(assigned.canScore && pending===queued && navigator.onLine){
+        current=queued.id;
+        await save(queued);
+      }
+    }catch{
+      pendingView();
+    }finally{reconnecting=false;}
+  }
+  window.addEventListener('offline',pendingView);
+  window.addEventListener('online',resumeScoring);
+  load().then(resumeScoring).catch(error=>{
+    if(pending)pendingView();else notice.textContent=error.message;
+  });
 }
