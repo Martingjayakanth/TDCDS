@@ -5,6 +5,8 @@ export function page(signedIn, authUi = {}) {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trincomalee District Cricket Development Society | Trinco Premier T20</title><meta name="description" content="The Trinco Premier T20 Cricket League 2027. Register as a player, enter your team, and follow Season 05.">
 <style>
+:root{--navy:#101e41;--gold:#ecc66a}.header,.footer{background:var(--navy)}.scores-overview .card{border-top:3px solid var(--gold)}.cricket-stats{padding-left:1.3rem}.cricket-stats li{margin:.65rem 0}.cricket-stats span{font-weight:700}
+
 .season-logo{display:block;width:100%;max-width:650px;height:auto;margin:0 0 1.5rem;border-radius:12px}
 
 .brand-name{line-height:1.15;letter-spacing:.015em;max-width:27rem}.brand{max-width:100%}
@@ -15,13 +17,13 @@ export function page(signedIn, authUi = {}) {
 :root{font-family:system-ui,sans-serif;color:#11291f;background:#f4f3ed;--ink:#11291f;--field:#123c2d;--lime:#ddf87e;--line:#d9e0d4}*{box-sizing:border-box}body{margin:0}a{color:inherit}button,input,select{font:inherit}button,.button{padding:.72rem 1.15rem;background:var(--lime);color:#11291f;border:1px solid transparent;border-radius:.35rem;font-weight:750;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}button:hover,.button:hover{filter:brightness(.94)}button:disabled{opacity:.55;cursor:wait}:focus-visible{outline:3px solid #598940;outline-offset:3px}.wrap{width:min(1160px,92%);margin:auto}.header{background:#102a21;color:#fff}.nav{min-height:74px;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:.7rem 0}.brand{display:inline-flex;align-items:center;gap:.7rem;text-decoration:none;font-weight:850;letter-spacing:.06em}.mark{display:grid;place-items:center;border:1px solid #718b6d;border-radius:.4rem;width:2.5rem;height:2.5rem;color:var(--lime)}.links{display:flex;gap:1.25rem;align-items:center;flex-wrap:wrap}.links a:not(.button){text-decoration:none}.links a:hover{text-decoration:underline}.hero{background:radial-gradient(ellipse at 84% 38%,#316948 0,#163f30 45%,#102a21 100%);color:white;overflow:hidden;position:relative}.hero .wrap{min-height:480px;position:relative;display:grid;align-content:center;padding:3.5rem 0;z-index:1}.hero h1{font-size:clamp(3rem,8vw,7rem);line-height:.92;letter-spacing:-.066em;margin:.45rem 0 1rem;max-width:760px}.hero h1 span{color:var(--lime)}.hero p{max-width:36rem;color:#e2eee4}.meta{font-size:.875rem;text-transform:uppercase;letter-spacing:.13em;font-weight:800}.hero .meta{color:var(--lime)}.pitch{position:absolute;width:390px;height:630px;border:2px solid #9fce7b55;border-radius:52%;right:7%;top:-70px;transform:rotate(32deg);box-shadow:0 0 0 46px #b9e88414,0 0 0 93px #b9e88410}.pitch:after{content:'';position:absolute;inset:28% 33%;border:2px solid #c2df9e66;background:repeating-linear-gradient(to bottom,transparent 0 34px,#c2df9e55 35px 36px,transparent 37px 56px)}.actions{display:flex;gap:.65rem;flex-wrap:wrap;margin-top:1rem}.secondary{background:transparent;color:inherit;border-color:currentColor}.facts{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}.facts div{padding:1.1rem .75rem;border-right:1px solid var(--line)}.facts div:last-child{border:0}.facts strong{display:block;font-size:clamp(1.05rem,3vw,1.8rem)}.facts span{color:#496254}section{padding:2.6rem 0;scroll-margin-top:1rem}h2{font-size:clamp(1.8rem,4vw,2.65rem);letter-spacing:-.04em;margin:0 0 1rem}h3{margin:.2rem 0 .65rem}p{line-height:1.55}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:1rem}.card,.tabs-content{background:#fff;border:1px solid var(--line);border-radius:.65rem;padding:1.25rem}.tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.6rem}.tabs button{background:#e5ecdf}.tabs button[aria-pressed=true]{background:#225039;color:white}.tabs-content{min-height:105px}.match{background:#e7eee1}.tag{font-size:.875rem;font-weight:750;color:#456348}.footer{padding:1.5rem 0;background:#102a21;color:#fff}.footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}.portal h1{font-size:clamp(2.1rem,5vw,4rem);letter-spacing:-.05em;margin:.4rem 0}.portal section{padding:1.2rem 0}.portal{padding:2rem 0 3rem}.portal form{display:grid;gap:.75rem}.portal label{display:grid;gap:.3rem;font-weight:650}.portal input,.portal select{width:100%;padding:.6rem;border:1px solid #849889;border-radius:.35rem;background:#fff;color:var(--ink)}.portal input[type=checkbox]{width:auto}.portal .check{display:flex;align-items:center;gap:.5rem}.portal code{overflow-wrap:anywhere;color:#183e2e}.portal .card{margin-bottom:.5rem}.inline{display:flex;gap:.6rem;flex-wrap:wrap}.inline button{width:auto}.notice{margin:1rem 0;color:#215038;font-weight:650}.notice:empty{display:none}small{font-size:.875rem}.list{margin:.5rem 0;padding-left:1.25rem}button.muted{background:#edf1e9}@media(max-width:650px){.nav{gap:.6rem}.links{gap:.65rem;font-size:.9rem}.hero .wrap{min-height:400px}.pitch{right:-130px;opacity:.55}.facts div{padding:.8rem .4rem}.facts span{font-size:.85rem}}
 .score-table{overflow:auto;margin:.6rem 0}.score-table table{width:100%;border-collapse:collapse;font-size:.9rem;white-space:nowrap}.score-table th,.score-table td{padding:.5rem .55rem;text-align:left;border-bottom:1px solid var(--line)}.score-table th{background:#edf1e9}.score-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:.7rem}.score-fields input:disabled,.score-fields select:disabled{background:#edf1e9;color:#627165}.match .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr))}#match-detail form,#match-detail h3{margin-bottom:1rem}#match-workspace>label{margin:1rem 0}summary{cursor:pointer;font-weight:650}
 </style></head><body>
-<header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="48" height="48"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links" aria-label="Main navigation"><a href="/#season">Season 05</a><a href="/#match-centre">Match Centre</a><a href="/#teams">Teams</a><a class="button" href="/portal">One Portal</a></nav></div></header>
+<header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="48" height="48"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links" aria-label="Main navigation"><a href="/#about">About Us</a><a href="/#season">Tournaments</a><a href="/#match-centre">Live Scores</a><a href="/#rankings">Rankings</a><a href="/#teams">Teams</a><a class="button" href="/portal">One Portal</a></nav></div></header>
 <main id="public">
 <div class="hero"><div class="pitch" aria-hidden="true"></div><div class="wrap"><div class="meta">Trincomalee  ·  Season 05</div><h1>Trinco Premier<br><span>T20 Cricket</span></h1><p>27 February-4 April 2027  ·  Organized by TDCDS &amp; TS40</p><div class="actions"><a class="button" href="/portal">Register or sign in</a><a class="button secondary" href="#match-centre">Match Centre</a></div></div></div>
 <div class="wrap facts"><div><strong>16 teams</strong><span>Tournament capacity</span></div><div><strong>2 groups</strong><span>Group stage</span></div><div><strong>LKR 30,000</strong><span>Team entry fee</span></div></div>
-<section class="wrap" id="season"><h2>Season 05</h2><img class="season-logo" src="/season-05-logo.webp" alt="Trinco Premier Cricket League 2027, Season 05, by TDCDS and TS40" width="1600" height="901"><div class="grid"><article class="card"><h3>Player registration</h3><p>Create a player profile and share your player code with your team manager. Accept the invitation in the portal.</p><a href="/portal">Open player registration</a></article><article class="card"><h3>Tournament entry</h3><p>Create your team, invite players and submit the Season 05 entry with your payment reference for committee review.</p><a href="/portal">Enter your team</a></article><article class="card"><h3>Over-40 playing rule</h3><p>Each playing XI must include at least four players over 40. At least two of those players must bat or bowl.</p></article></div></section>
+<section class="wrap scores-overview" aria-labelledby="score-overview-title"><h2 id="score-overview-title">Matchday</h2><div class="grid" id="score-overview" aria-live="polite"><p>Loading fixtures and scores.</p></div></section><section class="wrap" id="about"><h2>About Us</h2><p>The Trincomalee District Cricket Development Society supports local cricket. TDCDS and Trinco Super 40 organize the Trinco Premier T20 Cricket League.</p></section><section class="wrap" id="season"><h2>Season 05</h2><img class="season-logo" src="/season-05-logo.webp" alt="Trinco Premier Cricket League 2027, Season 05, by TDCDS and TS40" width="1600" height="901"><div class="grid"><article class="card"><h3>Player registration</h3><p>Create a player profile and share your player code with your team manager. Accept the invitation in the portal.</p><a href="/portal">Open player registration</a></article><article class="card"><h3>Tournament entry</h3><p>Create your team, invite players and submit the Season 05 entry with your payment reference for committee review.</p><a href="/portal">Enter your team</a></article><article class="card"><h3>Over-40 playing rule</h3><p>Each playing XI must include at least four players over 40. At least two of those players must bat or bowl.</p></article></div></section>
 <section class="match" id="match-centre"><div class="wrap"><h2>Match Centre</h2><div class="tabs" aria-label="Match Centre views"><button type="button" aria-pressed="true" data-tab="Fixtures">Fixtures</button><button type="button" aria-pressed="false" data-tab="Live">Live &amp; provisional</button><button type="button" aria-pressed="false" data-tab="Results">Results</button><button type="button" aria-pressed="false" data-tab="Standings">Standings</button></div><div class="tabs-content" id="match-panel" aria-live="polite">Loading matches.</div></div></section>
-<section class="wrap" id="teams"><h2>Confirmed teams</h2><div class="card" id="team-list" aria-live="polite">Loading teams.</div></section>
+<section class="wrap" id="rankings"><h2>Season 05 leaderboards</h2><div class="grid" id="season-leaders" aria-live="polite"><p>Loading player statistics.</p></div></section><section class="wrap" id="teams"><h2>Confirmed teams</h2><div class="card" id="team-list" aria-live="polite">Loading teams.</div></section>
 </main>
 <main id="portal" class="wrap portal" hidden>
 <div class="inline"><span class="tag">TRINCO PREMIER T20 CRICKET  ·  SEASON 05</span>${signedIn?(authUi.signOut || '<a href="/signout-with-chatgpt?return_to=%2F">Sign out</a>'):''}</div>
@@ -99,5 +101,53 @@ if (portal && signedIn) {
   });
 }
 (${startMatchUi.toString()})();
+function startTournamentOverview() {
+  const overview=document.querySelector('#score-overview'), leaders=document.querySelector('#season-leaders');
+  const make=(tag,value)=>{const node=document.createElement(tag);if(value)node.textContent=value;return node;};
+  function card(title) {const node=make('article');node.className='card';node.append(make('h3',title));return node;}
+  const date=new Intl.DateTimeFormat('en-LK',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Colombo'});
+  const pairing = m => m.home+' vs '+m.away;
+  let nextAt=null;
+  function tick(){
+    const clock=document.querySelector('#next-match-countdown');
+    if(!clock || !nextAt)return;
+    const minutes=Math.max(0,Math.ceil((nextAt-Date.now())/60000));
+    clock.textContent=minutes ? Math.floor(minutes/1440)+'d '+Math.floor(minutes%1440/60)+'h '+minutes%60+'m to start' : 'Scheduled start reached';
+  }
+  async function refresh(){
+    try {
+      const response=await fetch('/api/match-centre');
+      if(!response.ok)throw Error('Unavailable');
+      const data=await response.json();
+      const live=card('Live scores'), fixtures=card('Upcoming fixtures'), results=card('Recent results');
+      const liveMatches=data.matches.filter(m=>m.status==='Live');
+      for(const m of liveMatches)live.append(make('p',pairing(m)+' · '+(m.innings.map(i=>i.team+' '+i.runs+'/'+i.wickets).join(' | ')||'Match in progress')));
+      if(!liveMatches.length)live.append(make('p','No matches are live right now.'));
+      const upcoming=data.matches.filter(m=>m.status==='Scheduled'&&Date.parse(m.starts)>Date.now()).slice(0,3);
+      nextAt=upcoming.length?Date.parse(upcoming[0].starts):null;
+      if(nextAt){const clock=make('strong');clock.id='next-match-countdown';fixtures.append(clock);}
+      for(const m of upcoming)fixtures.append(make('p',pairing(m)+' · '+date.format(new Date(m.starts))));
+      if(!upcoming.length)fixtures.append(make('p','No upcoming fixtures have been published.'));
+      const recent=data.matches.filter(m=>m.status==='Official').slice(-3).reverse();
+      for(const m of recent)results.append(make('p',pairing(m)+(m.result?.winner?' · '+m.result.winner+' won':'')));
+      if(!recent.length)results.append(make('p','Official results will appear after approval.'));
+      overview.replaceChildren(live,fixtures,results);tick();
+      const cards=[['Orange Cap','batting','runs'],['Purple Cap','bowling','wickets']].map(([title,key,stat])=>{
+        const node=card(title),rows=data.leaders?.[key]||[];
+        if(!rows.length){node.append(make('p','Rankings begin after official scorecards are published.'));return node;}
+        const list=make('ol');list.className='cricket-stats';
+        for(const row of rows)list.append(make('li',row.name+' · '+row.team+' · '+row[stat]+' '+stat));
+        node.append(list);return node;
+      });
+      leaders.replaceChildren(...cards);
+    } catch {
+      if(!overview.querySelector('.card'))overview.textContent='Matchday information is temporarily unavailable.';
+      if(!leaders.querySelector('.card'))leaders.textContent='Player statistics are temporarily unavailable.';
+    }
+  }
+  refresh();setInterval(tick,30000);
+  setInterval(()=>{if(!document.hidden)refresh();},30000);
+}
+if (!portal) startTournamentOverview();
 </script></body></html>`;
 }
