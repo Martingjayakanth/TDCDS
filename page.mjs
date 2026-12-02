@@ -1,0 +1,97 @@
+import { startMatchUi } from './match-ui.mjs';
+
+export function page(signedIn, authUi = {}) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TDCDS Cricket | Trinco Premier T20</title><meta name="description" content="The Trinco Premier T20 Cricket League 2027. Register as a player, enter your team, and follow Season 05.">
+<style>
+[hidden]{display:none!important}
+:root{font-family:system-ui,sans-serif;color:#11291f;background:#f4f3ed;--ink:#11291f;--field:#123c2d;--lime:#ddf87e;--line:#d9e0d4}*{box-sizing:border-box}body{margin:0}a{color:inherit}button,input,select{font:inherit}button,.button{padding:.72rem 1.15rem;background:var(--lime);color:#11291f;border:1px solid transparent;border-radius:.35rem;font-weight:750;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}button:hover,.button:hover{filter:brightness(.94)}button:disabled{opacity:.55;cursor:wait}:focus-visible{outline:3px solid #598940;outline-offset:3px}.wrap{width:min(1160px,92%);margin:auto}.header{background:#102a21;color:#fff}.nav{min-height:74px;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:.7rem 0}.brand{display:inline-flex;align-items:center;gap:.7rem;text-decoration:none;font-weight:850;letter-spacing:.06em}.mark{display:grid;place-items:center;border:1px solid #718b6d;border-radius:.4rem;width:2.5rem;height:2.5rem;color:var(--lime)}.links{display:flex;gap:1.25rem;align-items:center;flex-wrap:wrap}.links a:not(.button){text-decoration:none}.links a:hover{text-decoration:underline}.hero{background:radial-gradient(ellipse at 84% 38%,#316948 0,#163f30 45%,#102a21 100%);color:white;overflow:hidden;position:relative}.hero .wrap{min-height:480px;position:relative;display:grid;align-content:center;padding:3.5rem 0;z-index:1}.hero h1{font-size:clamp(3rem,8vw,7rem);line-height:.92;letter-spacing:-.066em;margin:.45rem 0 1rem;max-width:760px}.hero h1 span{color:var(--lime)}.hero p{max-width:36rem;color:#e2eee4}.meta{font-size:.875rem;text-transform:uppercase;letter-spacing:.13em;font-weight:800}.hero .meta{color:var(--lime)}.pitch{position:absolute;width:390px;height:630px;border:2px solid #9fce7b55;border-radius:52%;right:7%;top:-70px;transform:rotate(32deg);box-shadow:0 0 0 46px #b9e88414,0 0 0 93px #b9e88410}.pitch:after{content:'';position:absolute;inset:28% 33%;border:2px solid #c2df9e66;background:repeating-linear-gradient(to bottom,transparent 0 34px,#c2df9e55 35px 36px,transparent 37px 56px)}.actions{display:flex;gap:.65rem;flex-wrap:wrap;margin-top:1rem}.secondary{background:transparent;color:inherit;border-color:currentColor}.facts{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}.facts div{padding:1.1rem .75rem;border-right:1px solid var(--line)}.facts div:last-child{border:0}.facts strong{display:block;font-size:clamp(1.05rem,3vw,1.8rem)}.facts span{color:#496254}section{padding:2.6rem 0;scroll-margin-top:1rem}h2{font-size:clamp(1.8rem,4vw,2.65rem);letter-spacing:-.04em;margin:0 0 1rem}h3{margin:.2rem 0 .65rem}p{line-height:1.55}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:1rem}.card,.tabs-content{background:#fff;border:1px solid var(--line);border-radius:.65rem;padding:1.25rem}.tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.6rem}.tabs button{background:#e5ecdf}.tabs button[aria-pressed=true]{background:#225039;color:white}.tabs-content{min-height:105px}.match{background:#e7eee1}.tag{font-size:.875rem;font-weight:750;color:#456348}.footer{padding:1.5rem 0;background:#102a21;color:#fff}.footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}.portal h1{font-size:clamp(2.1rem,5vw,4rem);letter-spacing:-.05em;margin:.4rem 0}.portal section{padding:1.2rem 0}.portal{padding:2rem 0 3rem}.portal form{display:grid;gap:.75rem}.portal label{display:grid;gap:.3rem;font-weight:650}.portal input,.portal select{width:100%;padding:.6rem;border:1px solid #849889;border-radius:.35rem;background:#fff;color:var(--ink)}.portal input[type=checkbox]{width:auto}.portal .check{display:flex;align-items:center;gap:.5rem}.portal code{overflow-wrap:anywhere;color:#183e2e}.portal .card{margin-bottom:.5rem}.inline{display:flex;gap:.6rem;flex-wrap:wrap}.inline button{width:auto}.notice{margin:1rem 0;color:#215038;font-weight:650}.notice:empty{display:none}small{font-size:.875rem}.list{margin:.5rem 0;padding-left:1.25rem}button.muted{background:#edf1e9}@media(max-width:650px){.nav{gap:.6rem}.links{gap:.65rem;font-size:.9rem}.hero .wrap{min-height:400px}.pitch{right:-130px;opacity:.55}.facts div{padding:.8rem .4rem}.facts span{font-size:.85rem}}
+.score-table{overflow:auto;margin:.6rem 0}.score-table table{width:100%;border-collapse:collapse;font-size:.9rem;white-space:nowrap}.score-table th,.score-table td{padding:.5rem .55rem;text-align:left;border-bottom:1px solid var(--line)}.score-table th{background:#edf1e9}.score-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:.7rem}.score-fields input:disabled,.score-fields select:disabled{background:#edf1e9;color:#627165}.match .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr))}#match-detail form,#match-detail h3{margin-bottom:1rem}#match-workspace>label{margin:1rem 0}summary{cursor:pointer;font-weight:650}
+</style></head><body>
+<header class="header"><div class="wrap nav"><a class="brand" href="/"><span class="mark" aria-hidden="true">T20</span>TDCDS CRICKET</a><nav class="links" aria-label="Main navigation"><a href="/#season">Season 05</a><a href="/#match-centre">Match Centre</a><a href="/#teams">Teams</a><a class="button" href="/portal">One Portal</a></nav></div></header>
+<main id="public">
+<div class="hero"><div class="pitch" aria-hidden="true"></div><div class="wrap"><div class="meta">Trincomalee  ·  Season 05</div><h1>Trinco Premier<br><span>T20 Cricket</span></h1><p>27 February-4 April 2027  ·  Organized by TDCDS &amp; TS40</p><div class="actions"><a class="button" href="/portal">Register or sign in</a><a class="button secondary" href="#match-centre">Match Centre</a></div></div></div>
+<div class="wrap facts"><div><strong>16 teams</strong><span>Tournament capacity</span></div><div><strong>2 groups</strong><span>Group stage</span></div><div><strong>LKR 30,000</strong><span>Team entry fee</span></div></div>
+<section class="wrap" id="season"><h2>Season 05</h2><div class="grid"><article class="card"><h3>Player registration</h3><p>Create a player profile and share your player code with your team manager. Accept the invitation in the portal.</p><a href="/portal">Open player registration</a></article><article class="card"><h3>Tournament entry</h3><p>Create your team, invite players and submit the Season 05 entry with your payment reference for committee review.</p><a href="/portal">Enter your team</a></article><article class="card"><h3>Over-40 playing rule</h3><p>Each playing XI must include at least four players over 40. At least two of those players must bat or bowl.</p></article></div></section>
+<section class="match" id="match-centre"><div class="wrap"><h2>Match Centre</h2><div class="tabs" aria-label="Match Centre views"><button type="button" aria-pressed="true" data-tab="Fixtures">Fixtures</button><button type="button" aria-pressed="false" data-tab="Live">Live &amp; provisional</button><button type="button" aria-pressed="false" data-tab="Results">Results</button><button type="button" aria-pressed="false" data-tab="Standings">Standings</button></div><div class="tabs-content" id="match-panel" aria-live="polite">Loading matches.</div></div></section>
+<section class="wrap" id="teams"><h2>Confirmed teams</h2><div class="card" id="team-list" aria-live="polite">Loading teams.</div></section>
+</main>
+<main id="portal" class="wrap portal" hidden>
+<div class="inline"><span class="tag">TRINCO PREMIER T20 CRICKET  ·  SEASON 05</span>${signedIn?(authUi.signOut || '<a href="/signout-with-chatgpt?return_to=%2F">Sign out</a>'):''}</div>
+<h1>TDCDS Portal</h1>
+${signedIn?'<p>Manage your player profile, teams, and tournament entries from one account.</p><p id="notice" class="notice" role="status"></p><div id="workspace">Loading your portal.</div>':(authUi.signIn || '<div class="card"><h2>Sign in to register</h2><p>Use your ChatGPT account to register as a player, manage a team, or submit a tournament entry.</p><a class="button" target="_top" href="/signin-with-chatgpt?return_to=%2Fportal">Sign in with ChatGPT</a></div>')}
+${signedIn?'<section id="match-workspace"><h2>Tournament matches</h2><p class="notice" id="match-notice" role="status"></p><div id="match-recovery" class="inline" hidden><button type="button" data-retry>Retry pending update</button><button type="button" class="muted" data-discard>Discard and reload</button></div><div id="match-controls"></div><label>Fixture<select id="match-select"><option>Loading fixtures.</option></select></label><div id="match-detail"></div></section>':''}
+</main>
+<footer class="footer"><div class="wrap"><strong>TDCDS Cricket</strong><span>Trinco Premier T20 Cricket League  ·  TDCDS &amp; TS40</span></div></footer>
+<script>
+const portal = location.pathname === '/portal';
+document.querySelector('#public').hidden = portal;
+document.querySelector('#portal').hidden = !portal;
+const signedIn = ${signedIn};
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+async function api(path, data) {
+  const response = await fetch('/api/'+path, data === undefined ? undefined : {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Request failed.');
+  return result;
+}
+if (!portal) {
+  api('teams').then(teams=>document.querySelector('#team-list').innerHTML=teams.length ? '<ul class="list">'+teams.map(t=>'<li>'+esc(t.name)+'</li>').join('')+'</ul>' : 'Approved teams will appear here.').catch(()=>document.querySelector('#team-list').textContent='Team information is temporarily unavailable.');
+}
+const field = (label, name, type='text', value='', max=100) => '<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" maxlength="'+max+'" required></label>';
+const form = (action, body, button, team='') => '<form data-action="'+action+'" data-team="'+esc(team)+'">'+body+'<div><button type="submit">'+button+'</button></div></form>';
+const section = (title, body) => '<section><h2>'+title+'</h2>'+body+'</section>';
+const card = body => '<div class="card">'+body+'</div>';
+function render(data) {
+  const p = data.player || {};
+  const today = new Date().toISOString().slice(0,10);
+  const profile = form('player',field('Player name','name','text',p.name)+field('Date of birth','dob','date',p.dob).replace(' type="date"',' type="date" max="'+today+'"'),'Save player profile');
+  const code = p.code ? '<p>Your player code  ·  <code>'+esc(p.code)+'</code></p><button type="button" class="muted" id="copy-code">Copy player code</button>' : '<p>Your player code appears after you save your profile. Your date of birth is visible to authorized committee reviewers when included in a submitted squad.</p>';
+  const invites = data.memberships.map(m=>card('<strong>'+esc(m.name)+'</strong><p>'+esc(m.state)+'</p>'+(m.state==='Invited'?form('accept','','Accept invitation',m.id):''))).join('');
+  const teams = data.teams.map(t=>{
+    const roster = t.members.length ? '<ul class="list">'+t.members.map(m=>'<li>'+esc(m.name)+'  ·  '+esc(m.state)+'</li>').join('')+'</ul>' : '<p>No players invited yet.</p>';
+    const status = t.state ? '<p><strong>Entry '+esc(t.state)+'</strong>  ·  Payment '+(t.paid?'verified':'awaiting verification')+'</p><p>Entry reference  ·  <code>'+esc(t.id)+'</code></p>' : '';
+    const enter = !t.state || t.state==='Declined' ? form('enter',field('Payment reference','payment','text',t.payment),'Submit Season 05 entry',t.id) : '';
+    const invite = form('invite',field('Player code','player','text','',36),'Invite player',t.id);
+    return card('<h3>'+esc(t.name)+'</h3>'+roster+invite+'<hr>'+status+enter);
+  }).join('');
+  const review = data.entries.map(e=>{
+    const roster=JSON.parse(e.squad);
+    const list='<details><summary>Submitted squad  ·  '+roster.length+' players</summary><ul>'+roster.map(p=>'<li>'+esc(p.name)+'  ·  '+esc(p.dob)+'</li>').join('')+'</ul></details>';
+    const select='<label>Entry decision<select name="state">'+['Pending','Approved','Declined'].map(s=>'<option'+(s===e.state?' selected':'')+'>'+s+'</option>').join('')+'</select></label>';
+    return card('<h3>'+esc(e.name)+'</h3><p>Payment reference  ·  '+esc(e.payment)+'</p>'+list+form('review','<label class="check"><input name="paid" type="checkbox" '+(e.paid?'checked':'')+'> Payment verified</label>'+select,'Save decision',e.id));
+  }).join('');
+  document.querySelector('#workspace').innerHTML='<div class="grid">'+section('Player registration',card(profile+code))+section('Team invitations',invites||card('You have no team invitations.'))+'</div>'+section('Team & tournament registration',card(form('team',field('Team name','name'),'Create team'))+'<p>Season 05 entry requires at least 11 accepted players and the LKR 30,000 payment reference. Contact the committee for payment instructions.</p><div class="grid">'+teams+'</div>')+(data.admin?section('Committee review',review||card('No tournament entries awaiting review.')):'');
+  const copy = document.querySelector('#copy-code');
+  if(copy) copy.onclick=async()=>{try{await navigator.clipboard.writeText(p.code);copy.textContent='Code copied';}catch{copy.textContent='Select the code above to copy it';}};
+}
+if (portal && signedIn) {
+  const workspace=document.querySelector('#workspace');
+  const notice=document.querySelector('#notice');
+  api('portal').then(render).catch(error=>workspace.textContent=error.message);
+  const success={player:'Player profile saved.',team:'Team created.',invite:'Roster updated.',accept:'Invitation accepted.',enter:'Tournament entry submitted for committee review.',review:'Decision saved.'};
+  workspace.addEventListener('submit',async event=>{
+    const f=event.target;
+    if(!f.matches('form[data-action]')) return;
+    event.preventDefault();
+    const b=f.querySelector('button');
+    const data=Object.fromEntries(new FormData(f));
+    data.team=f.dataset.team;
+    if(f.dataset.action==='review') data.paid=f.elements.paid.checked;
+    b.disabled=true;
+    notice.textContent='Saving.';
+    try {
+      await api(f.dataset.action,data);
+      notice.textContent=success[f.dataset.action];
+      render(await api('portal'));
+      notice.scrollIntoView({block:'nearest'});
+    } catch(error) {
+      notice.textContent=error.message;
+      notice.scrollIntoView({block:'nearest'});
+    } finally { b.disabled=false; }
+  });
+}
+(${startMatchUi.toString()})();
+</script></body></html>`;
+}

@@ -1,0 +1,215 @@
+import {scoreMatch,tableFor,need,CricketError} from './cricket.mjs';
+
+const matchSelect = `SELECT m.*,h.name AS home_name,a.name AS away_name,h.owner AS home_owner,a.owner AS away_owner
+  FROM matches m JOIN teams h ON h.id=m.home JOIN teams a ON a.id=m.away`;
+const goodDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+  Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const rulesFor = async q => JSON.parse((await q('SELECT settings FROM season_rules WHERE id=1').first())?.settings || 'null');
+const unpack = row => ({...row,state:JSON.parse(row.state)});
+const safeLineup = xs => (xs || []).map(({code,name})=>({code,name}));
+const signatures = p => JSON.stringify([p.name,p.dob]);
+
+async function approvedSquad(q, all, team) {
+  const row = await q("SELECT squad FROM entries WHERE team=? AND state='Approved'",team).first();
+  need(row,'An approved entry is required.',403);
+  const approved = JSON.parse(row.squad);
+  if (approved.every(p=>p.code)) return approved;
+  const accepted = await all(`SELECT p.code,p.name,p.dob FROM members m JOIN players p ON p.id=m.player
+    WHERE m.team=? AND m.state='Accepted'`,team);
+  return approved.flatMap(p=>{
+    if (p.code) return [p];
+    const matches = accepted.filter(a=>signatures(a)===signatures(p));
+    return matches.length === 1 && approved.filter(a=>signatures(a)===signatures(p)).length===1 ? [matches[0]] : [];
+  });
+}
+
+function compliance(state, score, team) {
+  const eligible = (state.lineups?.[team] || []).filter(p=>p.dob < state.cutoff);
+  const participated = eligible.filter(p=>score.participation.includes(p.code)).length;
+  return {eligible:eligible.length,participated,met:eligible.length>=4 && participated>=2};
+}
+function publicMatch(match) {
+  const {id,home,away,home_name,away_name,starts,venue,stage,status,state} = match;
+  const score = scoreMatch(state,home,away);
+  const names = new Map(Object.values(state.lineups || {}).flat().map(p=>[p.code,p.name]));
+  const side = team=>team===home ? home_name : away_name;
+  const innings = score.innings.map(i=>({
+    team:side(i.batting),runs:i.runs,wickets:i.wickets,balls:i.balls,extras:i.extras,closed:i.closed,
+    batting:(state.lineups[i.batting] || []).map(p=>{
+      const b = i.bat[p.code];
+      return {name:p.name,figures:b ? {...b,out:b.out ? {how:b.out.how,bowler:names.get(b.out.bowler)} : null} : null};
+    }),
+    bowling:Object.entries(i.bowl).map(([code,b])=>({name:names.get(code),...b})),
+    deliveries:i.deliveries.map((d,index)=>({number:index+1,striker:names.get(d.striker),bowler:names.get(d.bowler),runs:d.bat+d.extra,extra:d.kind,dismissed:names.get(d.dismissed),how:d.how}))
+  }));
+  return {id,home:home_name,away:away_name,starts,venue,stage,status,innings,
+    toss:state.toss ? {winner:side(state.toss.winner),choice:state.toss.choice} : null,
+    result:score.result ? {...score.result,winner:score.result.winner ? side(score.result.winner) : undefined} : null};
+}
+const groupTeams = all => all(`SELECT t.id,t.name,g.group_name FROM teams t JOIN entries e ON e.team=t.id
+  LEFT JOIN team_groups g ON g.team=t.id WHERE e.state='Approved' ORDER BY t.name`);
+
+export async function matchApi({path,method,url,body,user,email,admin,q,all,reply}) {
+  try {
+    if (method === 'GET' && path === '/api/match-centre') {
+      const rules = await rulesFor(q);
+      const matches = (await all(matchSelect+' ORDER BY m.starts')).map(unpack);
+      const teams = await groupTeams(all);
+      const standings = tableFor(teams,matches,rules);
+      return reply({matches:matches.map(publicMatch),standings,rules:rules ? {
+        win:rules.win,loss:rules.loss,tie:rules.tie,noResult:rules.noResult,tieBreak:rules.tieBreak,
+        qualifiers:rules.qualifiers,confirmed:rules.confirmed
+      } : null});
+    }
+    if (method === 'GET' && path === '/api/matches') {
+      const rules = await rulesFor(q);
+      const ownerScope = admin ? '' : ' WHERE (h.owner=? OR a.owner=? OR m.scorer=?)';
+      const rows = await all(matchSelect+ownerScope+' ORDER BY m.starts',...(admin ? [] : [user,user,email]));
+      const id = url.searchParams.get('id');
+      if (!id) return reply({
+        admin,rules,teams:admin ? await groupTeams(all) : [],
+        matches:rows.map(({id,home_name,away_name,starts,status})=>({id,home:home_name,away:away_name,starts,status}))
+      });
+      const row = rows.find(m=>m.id===id);
+      need(row,'Match not found.',404);
+      const match = unpack(row);
+      const {home,away,state,status,version} = match;
+      const managed = [home,away].filter(team=>(team===home ? row.home_owner : row.away_owner)===user);
+      const canScore = email && email===row.scorer;
+      const squads = {};
+      if (status==='Scheduled' && !state.toss) for (const team of managed) {
+        squads[team] = (await approvedSquad(q,all,team)).map(({code,name,dob})=>({code,name,over40:rules ? dob<rules.cutoffBirth : null}));
+      }
+      const score = scoreMatch(state,home,away);
+      return reply({version,status,home,away,names:{[home]:row.home_name,[away]:row.away_name},managed,
+        scorer:admin ? row.scorer : undefined, canScore:Boolean(canScore),admin, cutoff:rules?.cutoff,squads,
+        lineups:{[home]:safeLineup(state.lineups?.[home]),[away]:safeLineup(state.lineups?.[away])},
+        toss:state.toss,events:canScore ? state.events || [] : [],
+        score:publicMatch(match), compliance:admin || canScore ? {[home]:compliance(state,score,home),[away]:compliance(state,score,away)} : undefined});
+    }
+    need(method==='POST','Method not allowed.',405);
+    const {action} = body;
+    if (['rules','group','fixture'].includes(action)) {
+      need(admin,'Committee access is required.',403);
+      if (action==='rules') {
+        const {cutoff,win,tie,loss,noResult,tieBreak,qualifiers,confirmed} = body;
+        need(goodDate(cutoff) && cutoff >= '2026-01-01' && cutoff <= '2027-04-04','Choose an age eligibility date for the season.');
+        need([win,tie,loss,noResult].every(n=>Number.isInteger(n)&&n>=0&&n<=20) &&
+          Number.isInteger(qualifiers)&&qualifiers>=0&&qualifiers<=8 &&
+          ['Shared rank','Wins','Net run rate'].includes(tieBreak) && typeof confirmed==='boolean','Enter valid points and playoff rules.');
+        const cutoffBirth = (Number(cutoff.slice(0,4))-40)+cutoff.slice(4);
+        need(goodDate(cutoffBirth),'Choose a cutoff other than 29 February.');
+        await q(`INSERT INTO season_rules VALUES(1,?) ON CONFLICT(id) DO UPDATE SET settings=excluded.settings`,
+          JSON.stringify({cutoff,cutoffBirth,win,tie,loss,noResult,tieBreak,qualifiers,confirmed})).run();
+      } else if (action==='group') {
+        need(['A','B'].includes(body.group),'Select group A or B.');
+        const result = await q(`INSERT INTO team_groups(team,group_name)
+          SELECT team,? FROM entries WHERE team=? AND state='Approved'
+          AND (SELECT count(*) FROM team_groups WHERE group_name=? AND team<>?) < 8
+          AND NOT EXISTS (SELECT 1 FROM matches WHERE stage='Group' AND (home=? OR away=?))
+          ON CONFLICT(team) DO UPDATE SET group_name=excluded.group_name`,
+          body.group,body.team,body.group,body.team,body.team,body.team).run();
+        need(result.meta.changes,'Choose an approved team without group fixtures and a group with space.',409);
+      } else {
+        const {home,away,starts,stage} = body;
+        const venue = typeof body.venue==='string' ? body.venue.trim() : '';
+        const scorer = typeof body.scorer==='string' ? body.scorer.trim().toLowerCase() : '';
+        need(typeof home==='string' && typeof away==='string' && home!==away && ['Group','Playoff'].includes(stage),'Select two different teams and a stage.');
+        need(typeof starts==='string' && /^2027-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(starts) && goodDate(starts.slice(0,10)) &&
+          Number.isFinite(Date.parse(starts+'+05:30')) && starts.slice(0,10)>='2027-02-27' && starts.slice(0,10)<='2027-04-04','Set the fixture between 27 February and 4 April 2027.');
+        need(venue.length>0 && venue.length<=120 && scorer.length<=254 && emailPattern.test(scorer),'Enter a venue and scorer email.');
+        const result = await q(`INSERT INTO matches(id,home,away,starts,venue,stage,scorer)
+          SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM entries WHERE team IN (?,?) AND state='Approved')=2
+          AND (?='Playoff' OR EXISTS(SELECT 1 FROM team_groups h JOIN team_groups a ON a.group_name=h.group_name WHERE h.team=? AND a.team=?))`,
+          crypto.randomUUID(),home,away,new Date(starts+'+05:30').toISOString(),venue,stage,scorer,home,away,stage,home,away).run();
+        need(result.meta.changes,'Choose two approved teams in the same group for a group fixture.',409);
+      }
+      return reply({ok:true});
+    }
+    need(typeof body.id==='string' && typeof body.op==='string' && /^[a-z0-9-]{16,50}$/.test(body.op) && Number.isInteger(body.version),'Refresh the match before saving.');
+    const row = await q(matchSelect+' WHERE m.id=?',body.id).first();
+    need(row,'Match not found.',404);
+    const {home,away,state} = unpack(row);
+    const canScore = email && email===row.scorer;
+    let {status,scorer} = row;
+    const owner = body.team===home ? row.home_owner : body.team===away ? row.away_owner : null;
+    if (action==='lineup') need(owner===user,'You must manage this team.',403);
+    else if (['approve','reopen','assign'].includes(action)) need(admin,'Committee access is required.',403);
+    else need(canScore,'Only the assigned scorer can record this match.',403);
+    const operation = JSON.stringify([user,body.op]);
+    if ((state.operations || []).includes(operation)) return reply({ok:true,version:row.version});
+    need(row.version===body.version,'The match changed. Refresh and review the latest score before trying again.',409);
+    const rules = await rulesFor(q);
+    state.lineups ||= {};
+    state.events ||= [];
+    if (action==='assign') {
+      const value = typeof body.scorer==='string' ? body.scorer.trim().toLowerCase() : '';
+      need(value.length<=254 && emailPattern.test(value),'Enter a valid scorer email.');
+      need(status!=='Official','An official match is locked.',409);
+      scorer=value;
+    } else if (action==='lineup') {
+      need(status==='Scheduled' && !state.toss,'The playing XI is locked after the toss.',409);
+      need(rules?.cutoffBirth,'The committee must set the over-40 cutoff before lineups can be submitted.');
+      need(Array.isArray(body.players)&&body.players.length===11&&new Set(body.players).size===11,'Select exactly 11 different players.');
+      const approved = await approvedSquad(q,all,body.team);
+      const players = body.players.map(code=>approved.find(p=>p.code===code));
+      need(players.every(Boolean),'Choose players from the approved squad. Older squad entries may require committee reapproval.');
+      need(players.filter(p=>p.dob<rules.cutoffBirth).length>=4,'Select at least four players over 40 on the eligibility date.');
+      const opponent = body.team===home ? away : home;
+      need(!players.some(p=>state.lineups[opponent]?.some(other=>other.code===p.code)),'A player cannot appear in both playing XIs.');
+      state.lineups[body.team]=players;
+    } else if (action==='approve') {
+      need(status==='Provisional','Submit a provisional result before publishing.',409);
+      need(rules,'Set the tournament rules before publishing results.');
+      const score=scoreMatch(state,home,away);
+      need(score.result,'Complete the match before publishing.');
+      need(score.result.kind==='No result' || [home,away].every(team=>compliance(state,score,team).met) || body.acknowledge===true,
+        'Acknowledge the over-40 participation flag before publishing.');
+      status='Official';
+    } else if (action==='reopen') {
+      need(status==='Provisional','Only a provisional result can be returned for corrections.',409);
+      delete state.noResult;
+      status=state.toss?'Live':'Scheduled';
+    } else if (action==='toss') {
+      need(status==='Scheduled' && !state.toss,'The toss is already recorded.',409);
+      need([home,away].includes(body.winner) && ['Bat','Field'].includes(body.choice),'Select the toss winner and decision.');
+      need(rules?.cutoffBirth && [home,away].every(team=>state.lineups[team]?.length===11 &&
+        state.lineups[team].filter(p=>p.dob<rules.cutoffBirth).length>=4),'Both teams need valid playing XIs under the current cutoff.');
+      state.toss={winner:body.winner,choice:body.choice};
+      state.cutoff=rules.cutoffBirth;
+      state.maxOvers=20;
+      status='Live';
+    } else if (action==='submit') {
+      need(['Live','Scheduled'].includes(status),'This result is already submitted.',409);
+      if (body.noResult===true) state.noResult=true;
+      need(scoreMatch(state,home,away).result || state.noResult,'Finish both innings or select no result.');
+      status='Provisional';
+    } else {
+      need(status==='Live','The match must be live to edit deliveries.',409);
+      if (action==='undo') {
+        need(state.events.length,'There are no events to undo.');
+        state.events.pop();
+      } else if (['innings','close'].includes(action)) {
+        state.events.push({type:action});
+      } else if (['ball','correct'].includes(action)) {
+        const {striker,partner,bowler,bat,extra,kind,dismissed,how} = body;
+        const event={type:'ball',striker,partner,bowler,bat,extra,kind,dismissed,how};
+        if (action==='ball') state.events.push(event);
+        else {
+          need(Number.isInteger(body.index) && state.events[body.index]?.type==='ball','Select a delivery to correct.');
+          state.events[body.index]=event;
+        }
+      } else need(false,'Unknown scoring action.');
+      scoreMatch(state,home,away);
+    }
+    state.operations=[...(state.operations || []),operation];
+    const result = await q('UPDATE matches SET scorer=?,status=?,state=?,version=version+1 WHERE id=? AND version=?',
+      scorer,status,JSON.stringify(state),row.id,row.version).run();
+    need(result.meta.changes,'The match changed before your update was saved. Refresh and retry.',409);
+    return reply({ok:true,version:row.version+1});
+  } catch (error) {
+    if (error instanceof CricketError) return reply({error:error.message},error.status);
+    throw error;
+  }
+}

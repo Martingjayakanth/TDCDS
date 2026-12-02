@@ -1,0 +1,101 @@
+import { page } from './page.mjs';
+import { matchApi } from './matches.mjs';
+
+const reply = (data, status = 200) => Response.json(data, {
+  status, headers: {'cache-control': 'no-store', 'x-content-type-options': 'nosniff'}
+});
+const fail = (message, status = 400) => reply({error: message}, status);
+const clean = (value, max) => typeof value === 'string' && value.trim().length <= max ? value.trim() : '';
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const user = request.headers.get('oai-authenticated-user-id');
+    const email = (request.headers.get('oai-authenticated-user-email') || '').trim().toLowerCase();
+    const admin = Boolean(user && email && (env.TDCDS_ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).includes(email.toLowerCase()));
+    if (request.method === 'GET' && ['/', '/portal'].includes(path)) {
+      return new Response(page(Boolean(user)), {
+        headers: {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin'}
+      });
+    }
+    if (!path.startsWith('/api/')) return new Response('Page not found', {status:404});
+    if (path !== '/api/teams' && !(path === '/api/match-centre' && request.method === 'GET') && !user) return fail('Sign in to continue.', 401);
+    const db = env.DB;
+    if (!db) return fail('The registration database is temporarily unavailable.', 503);
+    const q = (sql, ...args) => db.prepare(sql).bind(...args);
+    const all = async (sql, ...args) => (await q(sql, ...args).all()).results;
+    const matchContext = {path,method:request.method,url,user,email,admin,q,all,reply};
+    try {
+      if (request.method === 'GET') {
+        if (['/api/match-centre','/api/matches'].includes(path)) return await matchApi(matchContext);
+        if (path === '/api/teams') return reply(await all("SELECT t.name FROM teams t JOIN entries e ON e.team=t.id WHERE e.state='Approved' ORDER BY t.name"));
+        if (path !== '/api/portal') return fail('Page not found.', 404);
+        const player = await q('SELECT name,dob,code FROM players WHERE id=?', user).first();
+        const teams = await all('SELECT t.*,e.state,e.paid,e.payment FROM teams t LEFT JOIN entries e ON e.team=t.id WHERE t.owner=? ORDER BY t.name', user);
+        for (const team of teams) {
+          team.members = await all('SELECT p.name,m.state FROM members m JOIN players p ON p.id=m.player WHERE m.team=? ORDER BY p.name', team.id);
+        }
+        const memberships = await all('SELECT t.id,t.name,m.state FROM members m JOIN teams t ON t.id=m.team WHERE m.player=? ORDER BY t.name', user);
+        const entries = admin ? await all('SELECT t.id,t.name,e.state,e.paid,e.payment,e.squad FROM entries e JOIN teams t ON t.id=e.team ORDER BY t.name') : [];
+        return reply({player, teams, memberships, entries, admin});
+      }
+      if (request.method !== 'POST') return fail('Method not allowed.', 405);
+      if (request.headers.get('origin') !== url.origin || !request.headers.get('content-type')?.startsWith('application/json')) return fail('Request origin could not be verified.', 403);
+      const raw = await request.text();
+      if (raw.length > 4096) return fail('Request is too large.', 413);
+      const body = JSON.parse(raw);
+      if (!body || typeof body !== 'object') return fail('Invalid request.');
+      if (path === '/api/matches') return await matchApi({...matchContext,body});
+      const teamId = clean(body.team, 36);
+      if (path === '/api/player') {
+        const name = clean(body.name, 100);
+        const dob = clean(body.dob, 10);
+        const date = new Date(dob);
+        if (name.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(dob) || !Number.isFinite(+date) || date.toISOString().slice(0,10) !== dob || dob < '1900-01-01' || date > new Date()) return fail('Enter a valid player name and date of birth.');
+        await q('INSERT INTO players VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,dob=excluded.dob', user,crypto.randomUUID(),name,dob).run();
+      } else if (path === '/api/team') {
+        const name = clean(body.name, 100);
+        if (name.length < 2) return fail('Enter a team name.');
+        const result = await q('INSERT INTO teams VALUES (?,?,?) ON CONFLICT DO NOTHING', crypto.randomUUID(),user,name).run();
+        if (!result.meta.changes) return fail('That team name is already registered.',409);
+      } else if (path === '/api/accept') {
+        const result = await q("UPDATE members SET state='Accepted' WHERE team=? AND player=? AND state='Invited'",teamId,user).run();
+        if (!result.meta.changes) return fail('There is no pending invitation for your account.',404);
+      } else if (path === '/api/review') {
+        if (!admin) return fail('Committee access is required.',403);
+        const state = body.state;
+        const paid = body.paid === true ? 1 : 0;
+        if (!['Pending','Approved','Declined'].includes(state)) return fail('Choose a valid decision.');
+        if (state === 'Approved' && !paid) return fail('Verify the payment before approving the entry.');
+        const result = await q(`UPDATE entries SET state=?,paid=? WHERE team=? AND
+          (? != 'Approved' OR state='Approved' OR (SELECT count(*) FROM entries WHERE state='Approved') < 16)
+          AND (? = 'Approved' OR NOT EXISTS(SELECT 1 FROM matches WHERE home=? OR away=?))`,state,paid,teamId,state,state,teamId,teamId).run();
+        if (!result.meta.changes) return fail('The entry is unavailable, has a fixture, or all 16 places have been approved.',409);
+        if (state !== 'Approved') await q("DELETE FROM team_groups WHERE team=? AND EXISTS (SELECT 1 FROM entries WHERE team=? AND state!='Approved')",teamId,teamId).run();
+      } else if (['/api/invite','/api/enter'].includes(path)) {
+        if (!await q('SELECT id FROM teams WHERE id=? AND owner=?',teamId,user).first()) return fail('You must manage this team.',403);
+        if (path === '/api/invite') {
+          const code = clean(body.player, 36);
+          const player = await q('SELECT id FROM players WHERE code=?',code).first();
+          if (!player) return fail('Player code was not found.');
+          await q('INSERT INTO members VALUES (?,?,?) ON CONFLICT DO NOTHING',teamId,player.id,player.id===user?'Accepted':'Invited').run();
+        } else {
+          const payment = clean(body.payment,100);
+          if (payment.length < 3) return fail('Enter the payment reference supplied by your committee.');
+          const squad = await all(`SELECT p.code,p.name,p.dob FROM members m JOIN players p ON p.id=m.player
+            WHERE m.team=? AND m.state='Accepted' ORDER BY p.name`,teamId);
+          if (squad.length < 11) return fail('At least 11 players must accept their team invitation before entry.');
+          const result = await q(`INSERT INTO entries(team,squad,payment) VALUES (?,?,?)
+            ON CONFLICT(team) DO UPDATE SET squad=excluded.squad,payment=excluded.payment,state='Pending',paid=0
+            WHERE entries.state='Declined'`,teamId,JSON.stringify(squad),payment).run();
+          if (!result.meta.changes) return fail('This team already has an active tournament entry.',409);
+        }
+      } else return fail('Page not found.',404);
+      return reply({ok:true});
+    } catch (error) {
+      if (error instanceof SyntaxError) return fail('Invalid request.');
+      return fail('The portal could not complete this request. Please try again.',500);
+    }
+  }
+};

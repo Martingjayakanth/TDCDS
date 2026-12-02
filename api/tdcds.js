@@ -1,0 +1,139 @@
+import worker from '../worker.mjs';
+import { page } from '../page.mjs';
+
+let pool;
+
+const sqlAdapter = client => ({
+  prepare(sql) {
+    let index=0;
+    const statement = sql.replace(/\?/g, ()=>'$'+(++index));
+    return {bind(...args) {
+      const execute = ()=>client.query({text:statement,values:args});
+      return {
+        first:async()=>(await execute()).rows[0],
+        all:async()=>({results:(await execute()).rows}),
+        run:async()=>({meta:{changes:(await execute()).rowCount}})
+      };
+    }};
+  }
+});
+
+const readOnlyActions = new Set(['teams','portal','matches','match-centre']);
+const writeActions = new Set(['player','team','accept','review','invite','enter','matches']);
+
+function html(content,status=200) {
+  return new Response(content,{status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'private, no-store','x-content-type-options':'nosniff','referrer-policy':'same-origin'}});
+}
+
+function authPage(mode, outcome) {
+  const signingUp = mode==='signup';
+  const label=signingUp?'Create an account':'Sign in to TDCDS';
+  const messages=new Map([
+    ['check','Check your email for a confirmation link, then return here to sign in.'],
+    ['error','Sign-in could not be completed. Check your details or verify your email.'],
+    ['unavailable','Sign-in is temporarily unavailable.']
+  ]);
+  return html(page(false,{signIn:
+    '<div class="card"><h2>'+label+'</h2><p role="status">'+(messages.get(outcome)||'')+'</p>'+
+    '<form method="post" action="/api/'+(signingUp?'signup':'signin')+'">'+
+    '<label>Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>'+
+    '<label>Password<input type="password" name="password" autocomplete="'+(signingUp?'new-password':'current-password')+'" minlength="8" maxlength="128" required></label>'+
+    '<div><button>'+label+'</button></div></form><p><a href="/portal'+(signingUp?'':'?mode=signup')+'">'+(signingUp?'Back to sign in':'Create an account')+'</a></p></div>'
+  }));
+}
+
+function finish(response,cookies) {
+  const headers=new Headers(response.headers);
+  for(const cookie of cookies) headers.append('set-cookie',cookie);
+  return new Response(response.body,{status:response.status,headers});
+}
+
+const redirect = path => new Response(null,{status:303,headers:{location:path,'cache-control':'private, no-store'}});
+const apiError = (message,status) => Response.json({error:message},{status,headers:{'cache-control':'no-store'}});
+
+async function handleRequest(request) {
+    const inbound=new URL(request.url);
+    const routed=inbound.searchParams.get('__route');
+    const pathname=inbound.pathname;
+    const visible=pathname==='/'?'home':pathname==='/portal'?'portal':
+      pathname.startsWith('/api/') && pathname!=='/api/tdcds' ? pathname.slice(5) : routed;
+    const route=visible || '';
+    const origin=process.env.TDCDS_PUBLIC_ORIGIN || inbound.origin;
+    if (route==='home' && request.method==='GET') return html(page(false));
+    const sdk=process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY && !['teams','match-centre'].includes(route) ? await import('@supabase/ssr') : null;
+    const cookies=[];
+    const authOptions = {cookies:{
+      getAll:()=>sdk.parseCookieHeader(request.headers.get('cookie') || ''),
+      setAll:values=>{for(const {name,value,options} of values) {
+        cookies.push(sdk.serializeCookieHeader(name,value,{...options,path:'/',httpOnly:true,secure:inbound.protocol==='https:' || origin.startsWith('https:'),sameSite:'lax'}));
+      }}
+    }};
+    const auth = sdk
+      ? sdk.createServerClient(process.env.SUPABASE_URL,process.env.SUPABASE_PUBLISHABLE_KEY,authOptions).auth : null;
+    if (route==='home' && request.method==='GET') return html(page(false));
+    if (route==='callback' && request.method==='GET') {
+      const code=inbound.searchParams.get('code');
+      const {error}=auth && code ? await auth.exchangeCodeForSession(code) : {error:true};
+      return finish(redirect(error?'/portal?notice=error':'/portal'),cookies);
+    }
+    if (['signin','signup','signout'].includes(route)) {
+      if(request.method!=='POST') return apiError('Method not allowed.',405);
+      if(request.headers.get('origin')!==origin) return apiError('Request origin could not be verified.',403);
+      if(!auth) return redirect('/portal?notice=unavailable');
+      if(route==='signout') {
+        await auth.signOut({scope:'local'});
+        return finish(redirect('/'),cookies);
+      }
+      const length=Number(request.headers.get('content-length') || 0);
+      if(length>2048) return apiError('Request is too large.',413);
+      const fields=new URLSearchParams(await request.text());
+      const email=fields.get('email') || '', password=fields.get('password') || '';
+      if(email.length>254 || password.length<8 || password.length>128) return redirect('/portal?notice=error');
+      const result=route==='signup' ? await auth.signUp({email,password,options:{emailRedirectTo:origin+'/api/callback'}})
+        : await auth.signInWithPassword({email,password});
+      const destination=result.error?'/portal?notice=error':result.data.session?'/portal':'/portal?notice=check';
+      return finish(redirect(destination),cookies);
+    }
+    const isPublic=request.method==='GET' && ['teams','match-centre'].includes(route);
+    const isPortal=route==='portal' && (pathname==='/portal' || routed==='portal' && pathname==='/api/tdcds' && inbound.searchParams.get('__page')==='1');
+    if(isPortal && request.method!=='GET') return apiError('Method not allowed.',405);
+    if(!isPortal && !(request.method==='GET'?readOnlyActions:request.method==='POST'?writeActions:new Set()).has(route)) return apiError('Page not found.',404);
+    const user = !isPublic && auth && authOptions.cookies.getAll().length ? (await auth.getUser()).data.user : null;
+    if (isPortal) {
+      const signOut='<form method="post" action="/api/signout"><button type="submit">Sign out</button></form>';
+      return finish(user ? html(page(true,{signOut})) : authPage(inbound.searchParams.get('mode'),inbound.searchParams.get('notice')),cookies);
+    }
+    if(!isPublic && !user) return finish(apiError('Sign in to continue.',401),cookies);
+    if(!process.env.TDCDS_DATABASE_URL) return finish(apiError('The tournament database is temporarily unavailable.',503),cookies);
+    if (request.method==='POST' && request.headers.get('origin')!==origin) return apiError('Request origin could not be verified.',403);
+    try {
+      const {Pool}=await import('pg');
+      pool ||= new Pool({connectionString:process.env.TDCDS_DATABASE_URL,max:2,connectionTimeoutMillis:5000});
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SET LOCAL search_path TO tdcds');
+        if(request.method==='POST') await client.query('SELECT pg_advisory_xact_lock(47201205)');
+        const headers=new Headers(request.headers);
+        headers.delete('oai-authenticated-user-id');
+        headers.delete('oai-authenticated-user-email');
+        if(user) {
+          headers.set('oai-authenticated-user-id',user.id);
+          if(user.email && user.email_confirmed_at) headers.set('oai-authenticated-user-email',user.email);
+        }
+        const target=new URL('/api/'+route,origin);
+        for(const [key,value] of inbound.searchParams) if(!['__route','__page'].includes(key)) target.searchParams.append(key,value);
+        const body=request.method==='POST' ? await request.text() : undefined;
+        const response=await worker.fetch(new Request(target,{method:request.method,headers,body}),{DB:sqlAdapter(client),TDCDS_ADMIN_EMAILS:process.env.TDCDS_ADMIN_EMAILS});
+        await client.query(response.ok?'COMMIT':'ROLLBACK');
+        return finish(response,cookies);
+      } catch(error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        throw error;
+      } finally {client.release();}
+    } catch {
+      return finish(apiError('The tournament database is temporarily unavailable.',503),cookies);
+    }
+}
+export const GET=handleRequest;
+export const POST=handleRequest;

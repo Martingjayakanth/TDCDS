@@ -1,0 +1,17 @@
+{
+  "framework": null,
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/api/tdcds?__route=home"
+    },
+    {
+      "source": "/portal",
+      "destination": "/api/tdcds?__route=portal&__page=1"
+    },
+    {
+      "source": "/api/:action(teams|portal|matches|match-centre|player|team|accept|review|invite|enter|signin|signup|signout|callback)",
+      "destination": "/api/tdcds?__route=:action"
+    }
+  ]
+}

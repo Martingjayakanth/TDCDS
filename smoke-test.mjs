@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {Script} from 'node:vm';
+import worker from './worker.mjs';
+import {page} from './page.mjs';
+import {tableFor} from './cricket.mjs';
+
+const temp=mkdtempSync(join(tmpdir(),'tdcds-test-'));
+const sqlFile=join(temp,'suite.db');
+const adapter='import sqlite3,json,sys\n'+
+ 'db=sqlite3.connect(sys.argv[1]); db.row_factory=sqlite3.Row\n'+
+ 'mode,query,params=json.load(sys.stdin)\n'+
+ 'if mode=="script": db.executescript(query); out=None\n'+
+ 'else:\n'+
+ ' c=db.execute(query,params)\n'+
+ ' if mode=="run": out={"meta":{"changes":c.rowcount}}\n'+
+ ' elif mode=="all": out={"results":[dict(x) for x in c.fetchall()]}\n'+
+ ' else:\n'+
+ '  row=c.fetchone(); out=dict(row) if row else None\n'+
+ 'db.commit(); print(json.dumps(out))';
+function sql(mode,query,args=[]) {
+  const child=spawnSync('python',['-c',adapter,sqlFile],{input:JSON.stringify([mode,query,args]),encoding:'utf8'});
+  if(child.status!==0) throw Error(child.stderr || child.error?.message);
+  return JSON.parse(child.stdout);
+}
+const DB={prepare(query){return {bind(...args){return {
+  first:()=>sql('first',query,args),all:()=>sql('all',query,args),run:()=>sql('run',query,args)
+};}};}};
+const env={DB,TDCDS_ADMIN_EMAILS:'admin@example.test'};
+const host='https://tdcds.test';
+async function call(path,user,body,status=200) {
+  const headers={origin:host,'content-type':'application/json'};
+  if (user) {
+    headers['oai-authenticated-user-id']=user;
+    headers['oai-authenticated-user-email']=user+'@example.test';
+  }
+  const response=await worker.fetch(new Request(host+'/api/'+path,{method:body?'POST':'GET',headers,body:body&&JSON.stringify(body)}),env);
+  const result=await response.json();
+  assert.equal(response.status,status,JSON.stringify(result));
+  return result;
+}
+
+async function run() {
+  for (const signedIn of [true,false]) new Script(page(signedIn).split('<script>')[1].split('</script>')[0]);
+  const {readFileSync}=await import('node:fs');
+  const schema=['0000_portal','0001_matches'].map(name=>readFileSync('drizzle/'+name+'.sql','utf8')).join('\n');
+  const statements=[schema];
+  const squads={};
+  for(const [name,owner,legacy] of [['Home','manager1',true],['Away','manager2',false]]) {
+    statements.push("INSERT INTO teams VALUES('"+name+"','"+owner+"','"+name+" XI');");
+    squads[name]=Array.from({length:12},(_,i)=>({code:name+i,name:name+' Player '+i,dob:i<4?'1980-01-01':'2000-01-01'}));
+    for(const p of squads[name]) {
+      statements.push("INSERT INTO players VALUES('"+p.code+"','"+p.code+"','"+p.name+"','"+p.dob+"');");
+      statements.push("INSERT INTO members VALUES('"+name+"','"+p.code+"','Accepted');");
+    }
+    const snapshot=squads[name].map(({code,...p})=>legacy?p:{code,...p});
+    statements.push("INSERT INTO entries VALUES('"+name+"','"+JSON.stringify(snapshot)+"','private-payment','Approved',1);");
+  }
+  sql('script',statements.join('\n'));
+  await call('portal',null,undefined,401);
+  await call('portal','manager1');
+  await call('player','newplayer',{name:'New Player',dob:'2000-01-01'});
+  await call('team','newplayer',{name:'Trinco XI'});
+  await call('matches',null,undefined,401);
+  await call('matches','manager1',{action:'group',team:'Home',group:'A'},403);
+  await call('matches','admin',{action:'rules',cutoff:'2027-02-27',win:3,tie:1,loss:0,noResult:1,tieBreak:'Net run rate',qualifiers:1,confirmed:true});
+  for(const team of ['Home','Away']) await call('matches','admin',{action:'group',team,group:'A'});
+  await call('matches','admin',{action:'fixture',home:'Home',away:'Away',stage:'Group',starts:'2027-02-27T09:00',venue:'Trincomalee',scorer:'ScoreR@example.test'});
+  const season=await call('match-centre');
+  const id=season.matches[0].id;
+  assert.equal(season.matches[0].starts,'2027-02-27T03:30:00.000Z');
+  const detail=user=>call('matches?id='+id,user);
+  const act=async(user,action,fields={},status=200)=>call('matches',user,{id,action,op:randomUUID(),version:(await detail(user)).version,...fields},status);
+  assert.equal((await detail('manager1')).squads.Home.length,12);
+  assert.equal('dob' in (await detail('manager1')).squads.Home[0],false);
+  assert.equal('Away' in (await detail('manager1')).squads,false);
+  const home=squads.Home.map(p=>p.code);
+  const away=squads.Away.map(p=>p.code);
+  await act('manager1','lineup',{team:'Away',players:away.slice(0,11)},403);
+  await act('manager1','lineup',{team:'Home',players:home.slice(1)},400);
+  await act('scorer','toss',{winner:'Home',choice:'Bat'},400);
+  await act('manager1','lineup',{team:'Home',players:home.slice(0,11)});
+  await act('manager2','lineup',{team:'Away',players:away.slice(0,11)});
+  await act('admin','toss',{winner:'Home',choice:'Bat'},403);
+  await act('scorer','toss',{winner:'Home',choice:'Bat'});
+  await act('manager1','lineup',{team:'Home',players:home.slice(0,11)},409);
+  await act('scorer','innings');
+  const opening={striker:home[0],partner:home[1],bowler:away[0],bat:1,extra:0,kind:'none'};
+  const version=(await detail('scorer')).version;
+  const payload={id,version,op:randomUUID(),action:'ball',...opening};
+  await call('matches','scorer',payload);
+  await call('matches','scorer',payload);
+  await call('matches','scorer',{...payload,op:randomUUID()},409);
+  assert.equal((await detail('scorer')).score.innings[0].balls,1);
+  await act('scorer','correct',{index:1,...opening,bat:2});
+  await act('scorer','ball',{...opening,bat:0,kind:'wide',extra:1});
+  assert.equal((await detail('scorer')).score.innings[0].runs,3);
+  await act('scorer','undo');
+  assert.equal((await detail('scorer')).score.innings[0].runs,2);
+  await act('scorer','close');
+  await act('scorer','innings');
+  await act('scorer','ball',{striker:away[0],partner:away[1],bowler:home[0],bat:4,kind:'none',extra:0});
+  await act('scorer','submit');
+  const provisional=await call('match-centre');
+  assert.equal(provisional.matches[0].status,'Provisional');
+  assert.equal(provisional.standings[0].rows[0].played,0);
+  assert.equal((await detail('admin')).compliance.Home.met,true);
+  await act('scorer','approve',{},403);
+  await act('admin','reopen');
+  await act('scorer','submit');
+  await act('admin','approve');
+  const official=await call('match-centre');
+  assert.equal(official.matches[0].status,'Official');
+  assert.equal(official.matches[0].result.winner,'Away XI');
+  assert.equal(official.matches[0].innings[0].deliveries.length,1);
+  assert.equal(official.standings[0].rows[0].name,'Away XI');
+  assert.equal(official.standings[0].rows[0].points,3);
+  assert.equal(official.standings[0].rows[0].qualifies,true);
+  const publicJson=JSON.stringify(official);
+  for (const value of ['1980-01-01','private-payment','@example.test','Home0']) assert(!publicJson.includes(value));
+  await act('scorer','undo',{},409);
+  const ranks=tableFor(['a','b','c'].map(id=>({id,name:id,group_name:'A'})),[],{qualifiers:1,confirmed:true});
+  assert.deepEqual(ranks[0].rows.map(r=>r.rank),[1,1,1]);
+  console.log('Verified registration access, legacy squads, fixture setup, playing XI, scorer authorization, retry idempotency, corrections, provisional and official results, standings, and public data privacy.');
+}
+try {await run();} finally {rmSync(temp,{recursive:true});}
