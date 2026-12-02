@@ -112,6 +112,7 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
         scorer:admin ? row.scorer : undefined, canScore:Boolean(canScore),admin, cutoff:rules?.cutoff,squads,
         lineups:{[home]:safeLineup(state.lineups?.[home]),[away]:safeLineup(state.lineups?.[away])},
         toss:state.toss,events:canScore ? state.events || [] : [],
+        canRedo:Boolean(canScore && status==='Live' && state.undoneEvents?.length),
         score:publicMatch(match), compliance:admin || canScore ? {[home]:compliance(state,score,home),[away]:compliance(state,score,away)} : undefined});
     }
     need(method==='POST','Method not allowed.',405);
@@ -215,7 +216,10 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
       need(status==='Live','The match must be live to edit deliveries.',409);
       if (action==='undo') {
         need(state.events.length,'There are no events to undo.');
-        state.events.pop();
+        (state.undoneEvents ||= []).push(state.events.pop());
+      } else if (action==='redo') {
+        need(state.undoneEvents?.length,'There are no events to redo.');
+        state.events.push(state.undoneEvents.pop());
       } else if (['innings','close'].includes(action)) {
         state.events.push({type:action});
       } else if (['ball','correct'].includes(action)) {
@@ -227,6 +231,7 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
           state.events[body.index]=event;
         }
       } else need(false,'Unknown scoring action.');
+      if (!['undo','redo'].includes(action)) delete state.undoneEvents;
       scoreMatch(state,home,away);
     }
     state.operations=[...(state.operations || []),operation];
