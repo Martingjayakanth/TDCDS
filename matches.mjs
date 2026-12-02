@@ -47,6 +47,28 @@ function publicMatch(match) {
     toss:state.toss ? {winner:side(state.toss.winner),choice:state.toss.choice} : null,
     result:score.result ? {...score.result,winner:score.result.winner ? side(score.result.winner) : undefined} : null};
 }
+function tournamentLeaders(matches) {
+  const totals = new Map();
+  for (const match of matches) {
+    if (match.status !== 'Official') continue;
+    const score = scoreMatch(match.state, match.home, match.away);
+    const lineups = match.state.lineups || {};
+    for (const [team, squad] of Object.entries(lineups)) {
+      for (const player of squad) {
+        const row = totals.get(player.code) || {name:player.name,team:team===match.home?match.home_name:match.away_name,runs:0,wickets:0};
+        for (const innings of score.innings) {
+          row.runs += innings.bat[player.code]?.runs || 0;
+          row.wickets += innings.bowl[player.code]?.wickets || 0;
+        }
+        totals.set(player.code,row);
+      }
+    }
+  }
+  const top = stat => [...totals.values()].filter(row=>row[stat]>0)
+    .sort((a,b)=>b[stat]-a[stat] || a.name.localeCompare(b.name)).slice(0,5);
+  return {batting:top('runs'),bowling:top('wickets')};
+}
+
 const groupTeams = all => all(`SELECT t.id,t.name,g.group_name FROM teams t JOIN entries e ON e.team=t.id
   LEFT JOIN team_groups g ON g.team=t.id WHERE e.state='Approved' ORDER BY t.name`);
 
@@ -57,7 +79,7 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
       const matches = (await all(matchSelect+' ORDER BY m.starts')).map(unpack);
       const teams = await groupTeams(all);
       const standings = tableFor(teams,matches,rules);
-      return reply({matches:matches.map(publicMatch),standings,rules:rules ? {
+      return reply({matches:matches.map(publicMatch),standings,leaders:tournamentLeaders(matches),rules:rules ? {
         win:rules.win,loss:rules.loss,tie:rules.tie,noResult:rules.noResult,tieBreak:rules.tieBreak,
         qualifiers:rules.qualifiers,confirmed:rules.confirmed
       } : null});
