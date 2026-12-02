@@ -136,6 +136,18 @@ export function startMatchUi() {
     if (delivery) {
       const update=()=>{delivery.elements.extra.disabled=delivery.elements.kind.value==='none'; delivery.elements.how.disabled=!delivery.elements.dismissed.value;};
       delivery.addEventListener('change',update);
+      delivery.querySelectorAll('[data-quick-score]').forEach(button=>button.addEventListener('click',()=>{
+        const action=button.dataset.quickScore;
+        if(action==='wicket'){delivery.elements.dismissed.focus();return;}
+        delivery.elements.dismissed.value='';
+        delivery.elements.how.value='';
+        delivery.elements.bat.value=/^[0-6]$/.test(action)?action:'0';
+        delivery.elements.kind.value=/^[0-6]$/.test(action)?'none':action;
+        delivery.elements.extra.value='1';
+        update();
+        if(delivery.elements.kind.value==='none')delivery.requestSubmit();
+        else delivery.elements.extra.focus();
+      }));
       update();
     }
   }
@@ -168,6 +180,8 @@ export function startMatchUi() {
       const dismissals=['bowled','caught','lbw','run out','stumped','hit wicket','obstructing the field','hit the ball twice'];
       html+=form(correction===null?'ball':'correct',
         (correction===null?'':'<input type="hidden" name="index" value="'+correction+'">')+
+        (correction===null?'<fieldset style="border:0;padding:0;margin:0 0 1rem"><legend>Quick scoring</legend><p>Tap a run to save the ball. For extras or wickets, complete the details and save.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:8px">'+
+          [['0','0'],['1','1'],['2','2'],['3','3'],['4','4'],['5','5'],['6','6'],['wide','WD'],['noball','NB'],['bye','B'],['legbye','LB'],['wicket','W']].map(([key,label])=>'<button type="button" style="min-height:48px;padding:.5rem" data-quick-score="'+key+'">'+label+'</button>').join('')+'</div></fieldset>':'')+
         '<div class="score-fields">'+select('Striker','striker',available,event.striker??(swap?b:a))+
         select('Non-striker','partner',available,event.partner??(swap?a:b))+
         select('Bowler','bowler',bowlers,event.bowler??(nextOver?bowlers.find(([id])=>id!==p?.bowler)?.[0]:p?.bowler))+
