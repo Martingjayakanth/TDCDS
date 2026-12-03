@@ -230,6 +230,15 @@ summary:focus-visible{outline:3px solid #bd8224;outline-offset:3px}
 .roster-list{padding-inline-start:1.25rem;margin-bottom:0}
 .roster-entry{border-top:1px solid var(--line);margin-top:1rem;padding-top:1rem}
 @media(max-width:620px){.club-page-grid,.player-filters{grid-template-columns:1fr}}
+.roster-card fieldset{min-width:0;border:1px solid var(--line);border-radius:.55rem;margin:0 0 .85rem;padding:.8rem}
+.roster-card legend{padding:0 .3rem;font-weight:700}
+.registration-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.registration-fields label{min-width:0;margin:0}
+.registration-wide{grid-column:1/-1}
+.registration-fields textarea{display:block;width:100%;font:inherit;padding:.55rem;border:1px solid var(--line);border-radius:.35rem;resize:vertical}
+.registration-fields small{display:block;color:#47617f;font-weight:400}
+.registration-fields input[type="file"]{width:100%;max-width:100%}
+@media(max-width:650px){.registration-fields{grid-template-columns:1fr}}
 </style></head><body>
 <header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="80" height="80"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links site-links" aria-label="Main navigation"><a href="/">Home</a><a href="/about.html">About</a><details class="tournament-menu">
   <summary>Tournaments</summary>
@@ -392,8 +401,19 @@ function render(data) {
       enter=remaining ? '<p>Add '+remaining+' more '+(remaining===1?'player':'players')+' to submit a Season 05 entry.</p>'
         : form('enter',field('Payment reference','payment','text',t.payment),'Submit Season 05 entry',t.id);
     }
-    const register = form('player',field('Player name','name')+field('Date of birth','dob','date').replace(' type="date"',' type="date" max="'+today+'"')+
-      '<p>The public Players list shows the player’s name and club. Dates of birth are used for eligibility checks.</p>','Register player',t.id);
+    const stylePicker=(label,name,options)=>'<label>'+label+'<select name="'+name+'" required><option value="">Select style</option>'+
+      options.map(option=>'<option>'+esc(option)+'</option>').join('')+'</select></label>';
+    const personal='<fieldset><legend>Personal details</legend><div class="registration-fields">'+field('Full name','name')+
+      field('Date of birth','dob','date').replace(' type="date"',' type="date" max="'+today+'"')+
+      field('National Identity Card (NIC) number','nic','text','',20)+field('Mobile number','mobile','tel','',25)+
+      '<label class="registration-wide">Address<textarea name="address" rows="3" maxlength="300" required></textarea></label>'+
+      '<label class="registration-wide">Player photo <small>JPG, PNG or WebP, up to 512 KB</small><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label></div></fieldset>';
+    const playing='<fieldset><legend>Playing profile</legend><div class="registration-fields">'+
+      stylePicker('Batting style','batting',["Right-hand bat","Left-hand bat","Not specified"])+
+      stylePicker('Bowling style','bowling',["Does not bowl","Right-arm pace","Left-arm pace","Right-arm off-spin","Right-arm leg-spin","Left-arm orthodox spin","Left-arm wrist spin","Other"])+
+      '<label class="check"><input type="checkbox" name="wicketkeeper"> Wicketkeeper</label>'+
+      '<label class="check"><input type="checkbox" name="allRounder"> All-rounder</label></div></fieldset>';
+    const register = form('player',personal+playing+'<p>Only the player’s name and club appear in the public directory.</p>','Register player',t.id);
     return '<article class="card roster-card"><div class="roster-heading"><h3>'+esc(t.name)+'</h3><span>'+count+'</span></div>'+
       '<details class="roster-details"><summary>View roster</summary>'+roster+'</details><h4>Add a player</h4>'+register+
       '<div class="roster-entry"><h4>Season 05 entry</h4>'+status+enter+'</div></article>';
@@ -422,6 +442,18 @@ if (portal && signedIn) {
     b.disabled=true;
     notice.textContent='Saving…';
     try {
+      if(f.dataset.action==='player') {
+        const file=data.photo;
+        if(!file || !file.size || file.size>512*1024) throw Error('Choose a player photo up to 512 KB.');
+        data.photo=await new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(reader.result);
+          reader.onerror=()=>reject(Error('The photo could not be read. Choose the file again.'));
+          reader.readAsDataURL(file);
+        });
+        data.wicketkeeper=f.elements.wicketkeeper.checked;
+        data.allRounder=f.elements.allRounder.checked;
+      }
       await api(f.dataset.action,data);
       notice.textContent=success[f.dataset.action];
       renderDashboard(await api(dashboard));
