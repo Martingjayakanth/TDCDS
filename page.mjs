@@ -102,8 +102,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .portal .card,.tabs-content{background:#fff}
 .tabs button{color:#10264c}
 .tabs button[aria-pressed=true]{color:#fff;background:#2459b3}
+
+.header .nav{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;padding:.7rem 0 .55rem}
+.header .brand{justify-self:start;gap:1rem}
+.header .crest{width:80px;height:80px}
+.header .brand-name{max-width:none;line-height:1.2;font-size:clamp(1rem,2vw,1.35rem)}
+.header .site-links{display:flex;flex-wrap:wrap;gap:.15rem .35rem;align-items:center;border-top:1px solid #ffffff2e;padding-top:.55rem}
+.header .site-links a{display:inline-flex;align-items:center;min-height:44px;padding:.5rem .65rem;border-radius:.45rem;text-decoration:none;white-space:nowrap}
+.header .site-links a:not(.button):hover,.header .site-links a:not(.button):focus-visible{background:#ffffff19}
+.header .site-links .button{margin-inline-start:auto;padding-inline:1.1rem}
+@media(max-width:600px){
+ .header .crest{width:64px;height:64px}
+ .header .brand{gap:.65rem}
+ .header .site-links{gap:.1rem .2rem}
+ .header .site-links a{padding-inline:.4rem;font-size:.875rem}
+ .header .site-links .button{padding-inline:.75rem}
+}
 </style></head><body>
-<header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="64" height="64"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links site-links" aria-label="Main navigation"><a href="/">Home</a><a href="/about.html">About</a><a href="/tournaments.html">Tournaments</a><a href="/clubs.html">Registered Clubs</a><a href="/match-centre.html#players">Players</a><a href="/opportunities.html">Opportunities</a><a href="/match-centre.html#match-centre">Online Scores</a><a href="/contact.html">Contact</a><a class="button" href="/portal">Portal</a></nav></div></header>
+<header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="80" height="80"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links site-links" aria-label="Main navigation"><a href="/">Home</a><a href="/about.html">About</a><a href="/tournaments.html">Tournaments</a><a href="/clubs.html">Registered Clubs</a><a href="/match-centre.html#players">Players</a><a href="/opportunities.html">Opportunities</a><a href="/match-centre.html#match-centre">Online Scores</a><a href="/contact.html">Contact</a><a class="button" href="/portal">Portal</a></nav></div></header>
 <main id="public"><div id="home"></div>
 <section class="coast-hero"><div class="wrap coast-grid"><div class="coast-copy"><p class="coast-kicker">TRINCOMALEE DISTRICT · EASTERN PROVINCE</p><h1>Trincomalee cricket starts here.</h1><p>Follow local teams, approved squads and official match results. Find your next fixture or enter a team for Season 05.</p><div class="actions"><a class="button" href="/match-centre.html#match-centre">Online Scores</a><a class="button coast-secondary" href="/tournaments.html#season">Season 05</a></div></div><figure class="coast-photo" id="home-slideshow" aria-label="TDCDS photo slideshow"><img src="https://upload.wikimedia.org/wikipedia/commons/1/1b/Fort_TrincomaleeTrincomaleeFort--.jpg" alt="Fort Frederick seen from Dutch Bay, Trincomalee" width="1724" height="921" fetchpriority="high"><figcaption><span data-slide-caption>Dutch Bay, Trincomalee · Jan Kranendonk</span> <a data-slide-credit href="https://commons.wikimedia.org/wiki/File:Fort_TrincomaleeTrincomaleeFort--.jpg">Photo credit</a> <a data-slide-license href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption><div class="slide-controls" hidden><button type="button" data-slide-prev aria-label="Previous photo">‹</button><button type="button" data-slide-toggle>Pause</button><button type="button" data-slide-next aria-label="Next photo">›</button></div></figure></div></section><nav class="wrap quick-links" aria-label="Cricket quick links"><a href="/match-centre.html#match-centre">Fixtures &amp; Results</a><a href="/clubs.html">Registered Clubs</a><a href="/match-centre.html#rankings">Player Rankings</a></nav><aside class="season-feature"><div class="wrap"><p>FEATURED TOURNAMENT · SEASON 05</p><h2>Trinco Premier T20 Cricket League 2027</h2><p>27 February – 4 April 2027</p><a class="button" href="/tournaments.html#season">View Season 05</a></div></aside>
 <div class="wrap facts"><div><strong>16 teams</strong><span>Tournament capacity</span></div><div><strong>2 groups</strong><span>Group stage</span></div><div><strong>LKR 30,000</strong><span>Team entry fee</span></div></div>
