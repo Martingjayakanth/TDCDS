@@ -1,4 +1,4 @@
-export function startMatchUi() {
+export function startMatchUi(downloadCsv) {
   const isPortal = ['/portal','/admin'].includes(location.pathname);
   const publicPanel = isPortal ? null : document.querySelector('#match-panel');
   const workspace = isPortal ? document.querySelector('#match-workspace') : null;
@@ -81,6 +81,15 @@ export function startMatchUi() {
     try {if(value) sessionStorage.setItem(storage,JSON.stringify(value));else sessionStorage.removeItem(storage);} catch {}
   }
   const selector=document.querySelector('#match-select');
+  const fixtureDownload=document.querySelector('#download-fixtures');
+  fixtureDownload.addEventListener('click',()=>{
+    const fixtures=catalog?.matches || [];
+    if(!fixtures.length) return;
+    const headers=['Home team','Away team','Date and time (Sri Lanka)','Venue','Stage','Status'];
+    const rows=fixtures.map(fixture=>[fixture.home,fixture.away,date(fixture.starts),
+      fixture.venue,fixture.stage,fixture.status==='Official'?'Completed':fixture.status]);
+    downloadCsv('tdcds-fixtures.csv',[headers,...rows]);
+  });
   const controls=document.querySelector('#match-controls');
   const detail=document.querySelector('#match-detail');
   const notice=document.querySelector('#match-notice');
@@ -93,6 +102,7 @@ export function startMatchUi() {
   }
   async function load() {
     catalog=await request('matches');
+    fixtureDownload.disabled=!catalog.matches.length;
     if(!current && pending?.id && catalog.matches.some(m=>m.id===pending.id)) current=pending.id;
     selector.innerHTML=options([['','Choose a match'],...catalog.matches.map(m=>[m.id,m.home+' vs '+m.away+'  ·  '+m.status+'  ·  '+date(m.starts)])],current);
     if(catalog.admin) organizer();
