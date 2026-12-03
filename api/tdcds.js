@@ -18,14 +18,17 @@ const sqlAdapter = client => ({
   }
 });
 
-const readOnlyActions = new Set(['teams','portal','matches','match-centre']);
+const publicActions = ['teams','match-centre','clubs','players'];
+const readOnlyActions = new Set([...publicActions,'portal','matches']);
 const writeActions = new Set(['player','team','accept','review','invite','enter','matches']);
 
 function html(content,status=200) {
   return new Response(content,{status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'private, no-store','x-content-type-options':'nosniff','referrer-policy':'same-origin'}});
 }
 
-function authPage(mode, outcome) {
+function authPage(mode, outcome, clubRegistration) {
+  const next = clubRegistration ? 'next=clubs' : '';
+  const query = next ? '?'+next : '';
   const signingUp = mode==='signup';
   const label=signingUp?'Create an account':'Sign in to TDCDS';
   const messages=new Map([
@@ -35,10 +38,10 @@ function authPage(mode, outcome) {
   ]);
   return html(page(false,{signIn:
     '<div class="card"><h2>'+label+'</h2><p role="status">'+(messages.get(outcome)||'')+'</p>'+
-    '<form method="post" action="/api/'+(signingUp?'signup':'signin')+'">'+
+    '<form method="post" action="/api/'+(signingUp?'signup':'signin')+query+'">'+
     '<label>Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>'+
     '<label>Password<input type="password" name="password" autocomplete="'+(signingUp?'new-password':'current-password')+'" minlength="8" maxlength="128" required></label>'+
-    '<div><button>'+label+'</button></div></form><p><a href="/portal'+(signingUp?'':'?mode=signup')+'">'+(signingUp?'Back to sign in':'Create an account')+'</a></p></div>'
+    '<div><button>'+label+'</button></div></form><p><a href="/portal'+(signingUp?query:'?mode=signup'+(next?'&'+next:''))+'">'+(signingUp?'Back to sign in':'Create an account')+'</a></p></div>'
   }));
 }
 
@@ -58,9 +61,13 @@ async function handleRequest(request) {
     const visible=pathname==='/'?'home':pathname==='/portal'?'portal':
       pathname.startsWith('/api/') && pathname!=='/api/tdcds' ? pathname.slice(5) : routed;
     const route=visible || '';
+    const clubRegistration=inbound.searchParams.get('next')==='clubs' ||
+      (route==='callback' && (request.headers.get('cookie') || '').split(';').some(cookie=>cookie.trim()==='tdcds_registration=clubs'));
+    const afterAuth=clubRegistration?'/clubs.html':'/';
+    const authNotice=notice=>'/portal?notice='+notice+(clubRegistration?'&next=clubs':'');
     const origin=process.env.TDCDS_PUBLIC_ORIGIN || inbound.origin;
     if (route==='home' && request.method==='GET') return html(page(false));
-    const sdk=process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY && !['teams','match-centre'].includes(route) ? await import('@supabase/ssr') : null;
+    const sdk=process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY && !publicActions.includes(route) ? await import('@supabase/ssr') : null;
     const cookies=[];
     const authOptions = {cookies:{
       getAll:()=>sdk.parseCookieHeader(request.headers.get('cookie') || ''),
@@ -74,12 +81,13 @@ async function handleRequest(request) {
     if (route==='callback' && request.method==='GET') {
       const code=inbound.searchParams.get('code');
       const {error}=auth && code ? await auth.exchangeCodeForSession(code) : {error:true};
-      return finish(redirect(error?'/portal?notice=error':'/'),cookies);
+      cookies.push('tdcds_registration=; Path=/api/callback; Max-Age=0; HttpOnly; SameSite=Lax');
+      return finish(redirect(error?authNotice('error'):afterAuth),cookies);
     }
     if (['signin','signup','signout'].includes(route)) {
       if(request.method!=='POST') return apiError('Method not allowed.',405);
       if(request.headers.get('origin')!==origin) return apiError('Request origin could not be verified.',403);
-      if(!auth) return redirect('/portal?notice=unavailable');
+      if(!auth) return redirect(authNotice('unavailable'));
       if(route==='signout') {
         await auth.signOut({scope:'local'});
         return finish(redirect('/'),cookies);
@@ -88,20 +96,24 @@ async function handleRequest(request) {
       if(length>2048) return apiError('Request is too large.',413);
       const fields=new URLSearchParams(await request.text());
       const email=fields.get('email') || '', password=fields.get('password') || '';
-      if(email.length>254 || password.length<8 || password.length>128) return redirect('/portal?notice=error');
+      if(email.length>254 || password.length<8 || password.length>128) return redirect(authNotice('error'));
       const result=route==='signup' ? await auth.signUp({email,password,options:{emailRedirectTo:origin+'/api/callback'}})
         : await auth.signInWithPassword({email,password});
-      const destination=result.error?'/portal?notice=error':result.data.session?'/':'/portal?notice=check';
+      if(route==='signup' && !result.error && !result.data.session && clubRegistration) {
+        const secure=origin.startsWith('https:')?'; Secure':'';
+        cookies.push('tdcds_registration=clubs; Path=/api/callback; Max-Age=3600; HttpOnly; SameSite=Lax'+secure);
+      }
+      const destination=result.error?authNotice('error'):result.data.session?afterAuth:authNotice('check');
       return finish(redirect(destination),cookies);
     }
-    const isPublic=request.method==='GET' && ['teams','match-centre'].includes(route);
+    const isPublic=request.method==='GET' && publicActions.includes(route);
     const isPortal=route==='portal' && (pathname==='/portal' || routed==='portal' && pathname==='/api/tdcds' && inbound.searchParams.get('__page')==='1');
     if(isPortal && request.method!=='GET') return apiError('Method not allowed.',405);
     if(!isPortal && !(request.method==='GET'?readOnlyActions:request.method==='POST'?writeActions:new Set()).has(route)) return apiError('Page not found.',404);
     const user = !isPublic && auth && authOptions.cookies.getAll().length ? (await auth.getUser()).data.user : null;
     if (isPortal) {
       const signOut='<form method="post" action="/api/signout"><button type="submit">Sign out</button></form>';
-      return finish(user ? html(page(true,{signOut})) : authPage(inbound.searchParams.get('mode'),inbound.searchParams.get('notice')),cookies);
+      return finish(user ? (clubRegistration ? redirect('/clubs.html') : html(page(true,{signOut}))) : authPage(inbound.searchParams.get('mode'),inbound.searchParams.get('notice'),clubRegistration),cookies);
     }
     if(!isPublic && !user) return finish(apiError('Sign in to continue.',401),cookies);
     if(!process.env.TDCDS_DATABASE_URL) return finish(apiError('The tournament database is temporarily unavailable.',503),cookies);

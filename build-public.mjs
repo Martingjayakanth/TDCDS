@@ -60,7 +60,8 @@ function publicPages(home) {
   for(const [file,[title,ids]] of Object.entries(sections)){
     const [first,...rest]=ids.map(block);
     const heading=first.replace(/<h2>([^<]+)<\/h2>/,'<h1>$1</h1>');
-    const markup=staticOnly(withTitle(home.replace(publicMain,()=>'<main id="public">'+heading+rest.join('')+'</main>'),title))
+    const pageScripts=file==='clubs.html'?withoutPortal:staticOnly;
+    const markup=pageScripts(withTitle(home.replace(publicMain,()=>'<main id="public">'+heading+rest.join('')+'</main>'),title))
       .replaceAll('href="#teams"','href="/match-centre.html#teams"')
       .replaceAll('href="#players"','href="/match-centre.html#players"');
     pages[file]=markCurrentPage(markup,'/'+file);

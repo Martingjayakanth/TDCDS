@@ -71,6 +71,10 @@ async function run() {
   await call('player','admin',registration,403);
   await call('player','clubowner',registration);
   await call('player','clubowner',registration);
+  assert.ok((await call('clubs')).some(club=>club.name==='Trinco XI'));
+  assert.ok(!(await call('teams')).some(team=>team.name==='Trinco XI'));
+  assert.deepEqual((await call('players')).filter(player=>player.team==='Trinco XI'),
+    [{name:'New Player',team:'Trinco XI'}]);
   assert.deepEqual((await call('portal','clubowner')).teams[0].members,[{name:'New Player',state:'Accepted'}]);
   await call('matches',null,undefined,401);
   await call('matches','manager1',{action:'group',team:'Home',group:'A'},403);

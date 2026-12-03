@@ -20,7 +20,7 @@ export default {
       });
     }
     if (!path.startsWith('/api/')) return new Response('Page not found', {status:404});
-    if (path !== '/api/teams' && !(path === '/api/match-centre' && request.method === 'GET') && !user) return fail('Sign in to continue.', 401);
+    if (!(request.method === 'GET' && ['/api/teams','/api/match-centre','/api/clubs','/api/players'].includes(path)) && !user) return fail('Sign in to continue.', 401);
     const db = env.DB;
     if (!db) return fail('The registration database is temporarily unavailable.', 503);
     const q = (sql, ...args) => db.prepare(sql).bind(...args);
@@ -30,6 +30,10 @@ export default {
       if (request.method === 'GET') {
         if (['/api/match-centre','/api/matches'].includes(path)) return await matchApi(matchContext);
         if (path === '/api/teams') return reply(await all("SELECT t.name FROM teams t JOIN entries e ON e.team=t.id WHERE e.state='Approved' ORDER BY t.name"));
+        if (path === '/api/clubs') return reply(await all('SELECT name FROM teams ORDER BY name'));
+        if (path === '/api/players') return reply(await all(`SELECT p.name,t.name AS team
+          FROM members m JOIN players p ON p.id=m.player JOIN teams t ON t.id=m.team
+          WHERE m.state='Accepted' ORDER BY p.name,t.name`));
         if (path !== '/api/portal') return fail('Page not found.', 404);
         const teams = await all('SELECT t.*,e.state,e.paid,e.payment FROM teams t LEFT JOIN entries e ON e.team=t.id WHERE t.owner=? ORDER BY t.name', user);
         for (const team of teams) {

@@ -6,7 +6,7 @@
       "destination": "/api/tdcds?__route=portal&__page=1"
     },
     {
-      "source": "/api/:action(teams|portal|matches|match-centre|player|team|accept|review|invite|enter|signin|signup|signout|callback)",
+      "source": "/api/:action(teams|clubs|players|portal|matches|match-centre|player|team|accept|review|invite|enter|signin|signup|signout|callback)",
       "destination": "/api/tdcds?__route=:action"
     }
   ],
