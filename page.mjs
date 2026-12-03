@@ -542,6 +542,37 @@ function renderAdmin(data) {
     lazyAdminDetails(club,async content=>{
       const roster=await api('admin?'+query);
       content.innerHTML=roster.players.map(player=>'<details class="admin-player" data-player="'+esc(player.id)+'"><summary>'+esc(player.name)+' · '+esc(player.state==='Accepted'?'Approved':player.state)+'</summary><div class="admin-detail-body"></div></details>').join('') || '<p>No players registered yet.</p>';
+      if(roster.players.length) {
+        const controls=document.createElement('div');
+        controls.className='registration-fields';
+        controls.innerHTML='<label>Player name<input type="search" data-roster-name placeholder="Search this club"></label>'+
+          '<label>Approval status<select data-roster-state><option value="">All statuses</option><option value="Accepted">Approved</option><option>Pending</option><option>Declined</option><option>Invited</option></select></label>'+
+          '<label>Playing role<select data-roster-role><option value="">All roles</option><option value="wicketkeeper">Wicketkeeper</option><option value="all_rounder">All-rounder</option></select></label>'+
+          '<label class="check"><input type="checkbox" data-roster-age '+(roster.cutoff?'':'disabled')+'> Over 40 only</label>'+
+          '<p class="registration-wide">'+(roster.cutoff?'Eligibility date · '+esc(roster.cutoff):'Set the over-40 eligibility date in Tournament Setup to enable the age filter.')+'</p>';
+        const count=document.createElement('p');
+        count.setAttribute('role','status');
+        const rows=[...content.querySelectorAll('.admin-player')];
+        const players=new Map(roster.players.map(player=>[player.id,player]));
+        const filter=()=>{
+          const name=controls.querySelector('[data-roster-name]').value.trim().toLowerCase();
+          const state=controls.querySelector('[data-roster-state]').value;
+          const role=controls.querySelector('[data-roster-role]').value;
+          const age=controls.querySelector('[data-roster-age]').checked;
+          let shown=0;
+          for(const row of rows){
+            const player=players.get(row.dataset.player);
+            row.hidden=!(player.name.toLowerCase().includes(name) && (!state || player.state===state) &&
+              (!role || Boolean(player[role])) && (!age || player.over40));
+            if(!row.hidden) shown++;
+          }
+          count.textContent=shown ? shown+(shown===1?' matching player':' matching players') : 'No players match these filters.';
+        };
+        controls.addEventListener('input',filter);
+        controls.addEventListener('change',filter);
+        content.prepend(controls,count);
+        filter();
+      }
       for(const detail of content.querySelectorAll('.admin-player')){
         lazyAdminDetails(detail,async body=>{
           const params=new URLSearchParams(query);
