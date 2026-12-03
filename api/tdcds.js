@@ -1,4 +1,4 @@
-import worker from '../worker.mjs';
+import worker, {isAdminEmail} from '../worker.mjs';
 import { page } from '../page.mjs';
 
 let pool;
@@ -19,30 +19,32 @@ const sqlAdapter = client => ({
 });
 
 const publicActions = ['teams','match-centre','clubs','players'];
-const readOnlyActions = new Set([...publicActions,'portal','matches']);
+const readOnlyActions = new Set([...publicActions,'portal','admin','matches']);
 const writeActions = new Set(['player','team','accept','review','invite','enter','matches']);
 
 function html(content,status=200) {
   return new Response(content,{status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'private, no-store','x-content-type-options':'nosniff','referrer-policy':'same-origin'}});
 }
 
-function authPage(mode, outcome, clubRegistration) {
-  const next = clubRegistration ? 'next=clubs' : '';
+function authPage(mode, outcome, clubRegistration, adminLogin, status=200) {
+  const next = adminLogin ? 'next=admin' : clubRegistration ? 'next=clubs' : '';
   const query = next ? '?'+next : '';
-  const signingUp = mode==='signup';
-  const label=signingUp?'Create an account':'Sign in to TDCDS';
+  const signingUp = !adminLogin && mode==='signup';
+  const label=adminLogin?'Admin sign in':signingUp?'Create a club account':'Club sign in';
   const messages=new Map([
+    ['denied','Use an authorized TDCDS admin account to sign in here.'],
     ['check','Check your email for a confirmation link, then return here to sign in.'],
     ['error','Sign-in could not be completed. Check your details or verify your email.'],
     ['unavailable','Sign-in is temporarily unavailable.']
   ]);
-  return html(page(false,{signIn:
-    '<div class="card"><h2>'+label+'</h2><p role="status">'+(messages.get(outcome)||'')+'</p>'+
+  return html(page(false,{admin:adminLogin,signIn:
+    '<div class="card login-card"><p>'+(adminLogin?'For authorized TDCDS committee members.':'For club owners registering clubs, players and tournament entries.')+'</p><p role="status">'+(messages.get(outcome)||'')+'</p>'+
     '<form method="post" action="/api/'+(signingUp?'signup':'signin')+query+'">'+
-    '<label>Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>'+
+    '<label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label>'+
     '<label>Password<input type="password" name="password" autocomplete="'+(signingUp?'new-password':'current-password')+'" minlength="8" maxlength="128" required></label>'+
-    '<div><button>'+label+'</button></div></form><p><a href="/portal'+(signingUp?query:'?mode=signup'+(next?'&'+next:''))+'">'+(signingUp?'Back to sign in':'Create an account')+'</a></p></div>'
-  }));
+    '<div><button>'+label+'</button></div></form>'+
+    (adminLogin?'<p><a href="/portal">Club sign in</a></p>':'<p><a href="/portal'+(signingUp?query:'?mode=signup'+(next?'&'+next:''))+'">'+(signingUp?'Back to sign in':'Create a club account')+'</a></p>')+'</div>'
+  }),status);
 }
 
 function finish(response,cookies) {
@@ -58,13 +60,15 @@ async function handleRequest(request) {
     const inbound=new URL(request.url);
     const routed=inbound.searchParams.get('__route');
     const pathname=inbound.pathname;
-    const visible=pathname==='/'?'home':pathname==='/portal'?'portal':
+    const visible=pathname==='/'?'home':['/portal','/admin'].includes(pathname)?pathname.slice(1):
       pathname.startsWith('/api/') && pathname!=='/api/tdcds' ? pathname.slice(5) : routed;
     const route=visible || '';
     const clubRegistration=inbound.searchParams.get('next')==='clubs' ||
       (route==='callback' && (request.headers.get('cookie') || '').split(';').some(cookie=>cookie.trim()==='tdcds_registration=clubs'));
-    const afterAuth=clubRegistration?'/clubs.html':'/';
-    const authNotice=notice=>'/portal?notice='+notice+(clubRegistration?'&next=clubs':'');
+    const adminLogin=route==='admin' || route==='signin' && inbound.searchParams.get('next')==='admin';
+    const afterAuth=adminLogin?'/admin':clubRegistration?'/clubs.html':route==='callback'?'/':'/portal';
+    const authNotice=notice=>(adminLogin?'/admin':'/portal')+'?notice='+notice+(clubRegistration?'&next=clubs':'');
+    const canAdmin = user => Boolean(user?.email_confirmed_at && isAdminEmail(user.email,process.env.TDCDS_ADMIN_EMAILS));
     const origin=process.env.TDCDS_PUBLIC_ORIGIN || inbound.origin;
     if (route==='home' && request.method==='GET') return html(page(false));
     const sdk=process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY && !publicActions.includes(route) ? await import('@supabase/ssr') : null;
@@ -90,7 +94,7 @@ async function handleRequest(request) {
       if(!auth) return redirect(authNotice('unavailable'));
       if(route==='signout') {
         await auth.signOut({scope:'local'});
-        return finish(redirect('/'),cookies);
+        return finish(redirect(inbound.searchParams.get('next')==='admin'?'/admin':'/'),cookies);
       }
       const length=Number(request.headers.get('content-length') || 0);
       if(length>2048) return apiError('Request is too large.',413);
@@ -103,17 +107,22 @@ async function handleRequest(request) {
         const secure=origin.startsWith('https:')?'; Secure':'';
         cookies.push('tdcds_registration=clubs; Path=/api/callback; Max-Age=3600; HttpOnly; SameSite=Lax'+secure);
       }
+      if(adminLogin && !result.error && !canAdmin(result.data.user)) return redirect(authNotice('denied'));
       const destination=result.error?authNotice('error'):result.data.session?afterAuth:authNotice('check');
       return finish(redirect(destination),cookies);
     }
     const isPublic=request.method==='GET' && publicActions.includes(route);
-    const isPortal=route==='portal' && (pathname==='/portal' || routed==='portal' && pathname==='/api/tdcds' && inbound.searchParams.get('__page')==='1');
+    const isPortal=['portal','admin'].includes(route) && (pathname==='/'+route ||
+      routed===route && pathname==='/api/tdcds' && inbound.searchParams.get('__page')==='1');
     if(isPortal && request.method!=='GET') return apiError('Method not allowed.',405);
     if(!isPortal && !(request.method==='GET'?readOnlyActions:request.method==='POST'?writeActions:new Set()).has(route)) return apiError('Page not found.',404);
     const user = !isPublic && auth && authOptions.cookies.getAll().length ? (await auth.getUser()).data.user : null;
     if (isPortal) {
-      const signOut='<form method="post" action="/api/signout"><button type="submit">Sign out</button></form>';
-      return finish(user ? (clubRegistration ? redirect('/clubs.html') : html(page(true,{signOut}))) : authPage(inbound.searchParams.get('mode'),inbound.searchParams.get('notice'),clubRegistration),cookies);
+      if(!user || adminLogin && !canAdmin(user)) {
+        return finish(authPage(inbound.searchParams.get('mode'),user?'denied':inbound.searchParams.get('notice'),clubRegistration,adminLogin,user?403:200),cookies);
+      }
+      const signOut='<form method="post" action="/api/signout'+(adminLogin?'?next=admin':'')+'"><button type="submit">Sign out</button></form>';
+      return finish(!adminLogin && clubRegistration ? redirect('/clubs.html') : html(page(true,{signOut,admin:adminLogin})),cookies);
     }
     if(!isPublic && !user) return finish(apiError('Sign in to continue.',401),cookies);
     if(!process.env.TDCDS_DATABASE_URL) return finish(apiError('The tournament database is temporarily unavailable.',503),cookies);

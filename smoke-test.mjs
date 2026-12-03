@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {Script} from 'node:vm';
 import worker from './worker.mjs';
 import {page} from './page.mjs';
+import {GET} from './api/tdcds.js';
 import {tableFor} from './cricket.mjs';
 
 const temp=mkdtempSync(join(tmpdir(),'tdcds-test-'));
@@ -62,7 +63,20 @@ async function run() {
   }
   sql('script',statements.join('\n'));
   await call('portal',null,undefined,401);
-  await call('portal','manager1');
+  const clubPortal=await call('portal','manager1');
+  assert.equal('entries' in clubPortal,false);
+  assert.equal('entries' in await call('portal','admin'),false);
+  await call('admin',null,undefined,401);
+  await call('admin','manager1',undefined,403);
+  assert.equal((await call('admin','admin')).entries.length,2);
+  await call('review','manager1',{team:'Home',state:'Declined'},403);
+  const adminSignIn=await (await GET(new Request(host+'/admin?mode=signup'))).text();
+  assert.match(adminSignIn,/<h1>Admin Sign In<\/h1>/);
+  assert.match(adminSignIn,/action="\/api\/signin\?next=admin"/);
+  assert.doesNotMatch(adminSignIn,/action="\/api\/signup/);
+  const clubSignIn=await (await GET(new Request(host+'/portal?mode=signup'))).text();
+  assert.match(clubSignIn,/<h1>Club Sign In<\/h1>/);
+  assert.match(clubSignIn,/action="\/api\/signup"/);
   await call('player','newplayer',{name:'New Player',dob:'2000-01-01'},403);
   await call('team','clubowner',{name:'Trinco XI'});
   const club=(await call('portal','clubowner')).teams[0];

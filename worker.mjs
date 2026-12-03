@@ -7,13 +7,18 @@ const reply = (data, status = 200) => Response.json(data, {
 const fail = (message, status = 400) => reply({error: message}, status);
 const clean = (value, max) => typeof value === 'string' && value.trim().length <= max ? value.trim() : '';
 
+export function isAdminEmail(email, allowedEmails = '') {
+  const address = email?.trim().toLowerCase();
+  return Boolean(address && allowedEmails.split(',').some(value => value.trim().toLowerCase() === address));
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
     const user = request.headers.get('oai-authenticated-user-id');
     const email = (request.headers.get('oai-authenticated-user-email') || '').trim().toLowerCase();
-    const admin = Boolean(user && email && (env.TDCDS_ADMIN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).includes(email.toLowerCase()));
+    const admin = Boolean(user && isAdminEmail(email,env.TDCDS_ADMIN_EMAILS));
     if (request.method === 'GET' && ['/', '/portal'].includes(path)) {
       return new Response(page(Boolean(user)), {
         headers: {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin'}
@@ -34,14 +39,18 @@ export default {
         if (path === '/api/players') return reply(await all(`SELECT p.name,t.name AS team
           FROM members m JOIN players p ON p.id=m.player JOIN teams t ON t.id=m.team
           WHERE m.state='Accepted' ORDER BY p.name,t.name`));
+        if (path === '/api/admin') {
+          if (!admin) return fail('Committee access is required.',403);
+          const entries = await all('SELECT t.id,t.name,e.state,e.paid,e.payment,e.squad FROM entries e JOIN teams t ON t.id=e.team ORDER BY t.name');
+          return reply({entries});
+        }
         if (path !== '/api/portal') return fail('Page not found.', 404);
         const teams = await all('SELECT t.*,e.state,e.paid,e.payment FROM teams t LEFT JOIN entries e ON e.team=t.id WHERE t.owner=? ORDER BY t.name', user);
         for (const team of teams) {
           team.members = await all('SELECT p.name,m.state FROM members m JOIN players p ON p.id=m.player WHERE m.team=? ORDER BY p.name', team.id);
         }
         const memberships = await all('SELECT t.id,t.name,m.state FROM members m JOIN teams t ON t.id=m.team WHERE m.player=? ORDER BY t.name', user);
-        const entries = admin ? await all('SELECT t.id,t.name,e.state,e.paid,e.payment,e.squad FROM entries e JOIN teams t ON t.id=e.team ORDER BY t.name') : [];
-        return reply({teams, memberships, entries, admin});
+        return reply({teams, memberships});
       }
       if (request.method !== 'POST') return fail('Method not allowed.', 405);
       if (request.headers.get('origin') !== url.origin || !request.headers.get('content-type')?.startsWith('application/json')) return fail('Request origin could not be verified.', 403);

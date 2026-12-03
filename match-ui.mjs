@@ -1,5 +1,5 @@
 export function startMatchUi() {
-  const isPortal = location.pathname==='/portal';
+  const isPortal = ['/portal','/admin'].includes(location.pathname);
   const publicPanel = isPortal ? null : document.querySelector('#match-panel');
   const workspace = isPortal ? document.querySelector('#match-workspace') : null;
   const escape = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
