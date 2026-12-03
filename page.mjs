@@ -166,6 +166,21 @@ body:has(#window-home) .header .wrap,#window-home .wrap{width:calc(100% - 2 * va
 
 body:has(#public){--public-gutter:clamp(1rem,3vw,4rem)}
 body:has(#public) .header .wrap,body:has(#public) .footer .wrap,#public.wrap,#public .wrap{width:calc(100% - 2 * var(--public-gutter));max-width:none}
+
+/* Shared alignment for the public pages and portal. */
+body{min-height:100vh;display:flex;flex-direction:column}
+.footer{margin-top:auto}
+.header .site-links a[aria-current="page"]{text-decoration:underline;text-underline-offset:.35em}
+#public > .page-heading{padding-top:2rem;padding-bottom:0}
+#public > .page-heading h1,#public > section > h1{margin:0 0 .75rem;line-height:1.15;font-size:clamp(1.85rem,5vw,3rem);overflow-wrap:anywhere}
+.grid > *, .score-fields > *{min-width:0}
+.grid .card{overflow-wrap:anywhere}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #bd8224;outline-offset:3px}
+@media(max-width:760px){
+  .header .nav{flex-wrap:wrap;gap:.45rem}
+  .header .site-links{width:100%;flex-wrap:wrap;justify-content:flex-start}
+  .tabs{flex-wrap:wrap}
+}
 </style></head><body>
 <header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="80" height="80"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links site-links" aria-label="Main navigation"><a href="/">Home</a><a href="/about.html">About</a><a href="/tournaments.html">Tournaments</a><a href="/clubs.html">Registered Clubs</a><a href="/match-centre.html#players">Players</a><a href="/opportunities.html">Opportunities</a><a href="/match-centre.html#match-centre">Online Scores</a><a href="/contact.html">Contact</a><a class="button" href="/portal">Portal</a></nav></div></header>
 <main id="public"><div id="home"></div>
@@ -185,7 +200,8 @@ ${signedIn?'<section id="match-workspace"><h2>Tournament matches</h2><p class="n
 <script>
 const portal = location.pathname === '/portal';
 document.querySelector('#public').hidden = portal;
-document.querySelector('#portal').hidden = !portal;
+const portalPage = document.querySelector('#portal');
+if (portalPage) portalPage.hidden = !portal;
 const signedIn = ${signedIn};
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 async function api(path, data) {
