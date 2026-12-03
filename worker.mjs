@@ -87,7 +87,8 @@ export default {
               JOIN players p ON p.id=m.player WHERE m.team=? ORDER BY p.name`,club);
             return reply({players});
           }
-          const clubs = await all(`SELECT t.id,t.name,t.club_status,COUNT(CASE WHEN m.state='Accepted' THEN 1 END) AS player_count
+          const clubs = await all(`SELECT t.id,t.name,t.club_status,COUNT(CASE WHEN m.state='Accepted' THEN 1 END) AS player_count,
+            COUNT(CASE WHEN m.state='Pending' THEN 1 END) AS pending_count
             FROM teams t LEFT JOIN members m ON m.team=t.id GROUP BY t.id,t.name,t.club_status ORDER BY t.name`);
           const entries = await all('SELECT t.id,t.name,e.state,e.paid,e.payment,e.squad FROM entries e JOIN teams t ON t.id=e.team ORDER BY t.name');
           return reply({clubs,entries});
@@ -130,6 +131,10 @@ export default {
         if (!decodePlayerPhoto(body.photo)) return fail('Upload a JPG, PNG or WebP player photo up to 512 KB.');
         const existing = await q(`SELECT p.id,m.state FROM members m JOIN players p ON p.id=m.player
           WHERE m.team=? AND lower(p.name)=lower(?) AND p.dob=?`,teamId,name,dob).first();
+        const duplicate = await q(`SELECT player FROM player_registration_details
+          WHERE upper(trim(nic))=? AND NOT (team=? AND player=?) LIMIT 1`,
+          nic,teamId,existing?.id || '').first();
+        if (duplicate) return fail('This NIC is already registered. Contact the committee if you need to correct or transfer a player record.',409);
         if (existing?.state === 'Accepted') return reply({ok:true});
         const playerId = existing?.id || crypto.randomUUID();
         if (!existing) await q('INSERT INTO players(id,code,name,dob) VALUES (?,?,?,?)',playerId,crypto.randomUUID(),name,dob).run();
