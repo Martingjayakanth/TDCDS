@@ -2,6 +2,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {page} from './page.mjs';
 const sections = {
   'about.html': ['About TDCDS',['about','committee','vision','mission','why']],
+  'players.html': ['Players',['players']],
   'clubs.html': ['Registered Clubs',['clubs']],
   'opportunities.html': ['Opportunities',['opportunities']],
   'contact.html': ['Contact Us',['contact']]
@@ -27,7 +28,7 @@ function publicPages(home) {
   const overview=home.match(/<section class="wrap scores-overview"[\s\S]*?<\/section>/)?.[0];
   if(!overview)throw Error('Matchday overview missing');
   const scoresHeading='<div class="wrap page-heading"><h1>Online Scores</h1></div>';
-  const scoreSections=['match-centre','players','playoffs','rankings','teams'].map(block).join('');
+  const scoreSections=['match-centre','playoffs','rankings','teams'].map(block).join('');
   const scoreboard=withTitle(
     withoutPortal(home.replace(publicMain,()=>'<main id="public">'+scoresHeading+overview+scoreSections+'</main>')),
     'Online Scores'
@@ -60,10 +61,10 @@ function publicPages(home) {
   for(const [file,[title,ids]] of Object.entries(sections)){
     const [first,...rest]=ids.map(block);
     const heading=first.replace(/<h2>([^<]+)<\/h2>/,'<h1>$1</h1>');
-    const pageScripts=file==='clubs.html'?withoutPortal:staticOnly;
+    const pageScripts=['clubs.html','players.html'].includes(file)?withoutPortal:staticOnly;
     const markup=pageScripts(withTitle(home.replace(publicMain,()=>'<main id="public">'+heading+rest.join('')+'</main>'),title))
       .replaceAll('href="#teams"','href="/match-centre.html#teams"')
-      .replaceAll('href="#players"','href="/match-centre.html#players"');
+      .replaceAll('href="#players"','href="/players.html"');
     pages[file]=markCurrentPage(markup,'/'+file);
   }
   return pages;
