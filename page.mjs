@@ -372,7 +372,7 @@ ${authUi.admin ? '' : `<header class="header"><div class="wrap nav"><a class="br
   <article class="card"><h3>Over-40 Tournament</h3><p>Dates and entry details will appear here once confirmed.</p></article>
 </section><section class="wrap" id="season"><div class="meta">Featured tournament</div><h2>Trinco Premier T20 Cricket League 2027 · Season 05</h2><p>27 February–4 April 2027 · Organized by TDCDS &amp; TS40</p><img class="season-logo" src="/season-05-logo.webp" alt="Trinco Premier Cricket League 2027, Season 05, by TDCDS and TS40" width="1600" height="901"><div class="grid"><article class="card"><h3>Player registration</h3><p>Club owners register players through the club portal. Contact your club owner to join a squad.</p></article><article class="card"><h3>Tournament entry</h3><p>Register your club and players, then submit the Season 05 entry with your payment reference for committee review.</p><a href="/portal">Enter your team</a></article><article class="card"><h3>Over-40 playing rule</h3><p>Each playing XI must include at least four players over 40. At least two of those players must bat or bowl.</p></article></div></section>
 <section class="match" id="match-centre"><div class="wrap"><h2>Match Centre</h2><div class="tabs" aria-label="Match Centre views"><button type="button" aria-pressed="true" data-tab="Fixtures">Fixtures</button><button type="button" aria-pressed="false" data-tab="Live">Live &amp; provisional</button><button type="button" aria-pressed="false" data-tab="Results">Results</button><button type="button" aria-pressed="false" data-tab="Standings">Standings</button></div><div class="tabs-content" id="match-panel" aria-live="polite">Loading matches.</div></div></section>
-<section class="wrap" id="players"><h2>Players</h2><p>Browse players registered by TDCDS clubs.</p><div class="player-filters"><label class="player-search">Search players<input id="player-filter" type="search" placeholder="Player or club name" disabled></label><label>Filter by club<select id="player-club" disabled><option value="">All clubs</option></select></label></div><p id="player-count" aria-live="polite">Loading players.</p><div class="grid" id="player-list"></div></section><section class="wrap" id="playoffs"><h2>Season 05 Playoffs</h2><div class="grid" id="playoff-fixtures" aria-live="polite"><p>Loading playoff fixtures.</p></div></section><section class="wrap" id="rankings"><h2>Season 05 leaderboards</h2><div class="grid" id="season-leaders" aria-live="polite"><p>Loading player statistics.</p></div></section><section class="wrap" id="clubs"><h2>Registered Clubs</h2><div class="club-page-grid"><div class="card club-signup-card"><h3>Register your club</h3><p>Sign in to register your club. Once it’s registered, open your roster to add players.</p><p class="actions club-actions" id="club-signin"><a class="button" href="/portal?next=clubs">Sign in to register</a> <a href="/portal?mode=signup&amp;next=clubs">Create an account</a></p><form id="club-registration" hidden><label>Club name<input name="name" maxlength="100" minlength="2" required></label><div><button type="submit">Register club</button></div></form><p id="club-notice" class="notice" role="status"></p></div><div class="card"><h3>Club directory</h3><div id="club-list" aria-live="polite">Loading clubs.</div></div></div><p><a href="#teams">View confirmed Season 05 teams</a></p></section><section class="wrap" id="teams"><h2>Confirmed teams</h2><div class="card" id="team-list" aria-live="polite">Loading teams.</div></section>
+<section class="wrap" id="players"><h2>Players</h2><p>Browse players registered by TDCDS clubs.</p><div class="player-filters"><label class="player-search">Search players<input id="player-filter" type="search" placeholder="Player or club name" disabled></label><label>Filter by club<select id="player-club" disabled><option value="">All clubs</option></select></label></div><p id="player-count" aria-live="polite">Loading players.</p><div class="grid" id="player-list"></div></section><section class="wrap" id="playoffs"><h2>Season 05 Playoffs</h2><div class="grid" id="playoff-fixtures" aria-live="polite"><p>Loading playoff fixtures.</p></div></section><section class="wrap" id="rankings"><h2>Season 05 leaderboards</h2><div class="grid" id="season-leaders" aria-live="polite"><p>Loading player statistics.</p></div></section><section class="wrap" id="clubs"><h2>Registered Clubs</h2><div class="club-page-grid"><div class="card club-signup-card"><h3>Register your club</h3><p>Sign in to register your club. Once the committee approves it, open your roster to add players.</p><p class="actions club-actions" id="club-signin"><a class="button" href="/portal?next=clubs">Sign in to register</a> <a href="/portal?mode=signup&amp;next=clubs">Create an account</a></p><form id="club-registration" hidden><label>Club name<input name="name" maxlength="100" minlength="2" required></label><div><button type="submit">Register club</button></div></form><p id="club-notice" class="notice" role="status"></p></div><div class="card"><h3>Club directory</h3><div id="club-list" aria-live="polite">Loading clubs.</div></div></div><p><a href="#teams">View confirmed Season 05 teams</a></p></section><section class="wrap" id="teams"><h2>Confirmed teams</h2><div class="card" id="team-list" aria-live="polite">Loading teams.</div></section>
 <section class="wrap" id="opportunities"><h2>Opportunities</h2><div class="grid"><article class="card"><h3>Players</h3><p>Contact your club owner to be registered for the tournament.</p></article><article class="card"><h3>Teams and clubs</h3><p>Enter an eligible team for Season 05 through the tournament portal.</p><a href="/portal">Open tournament entry</a></article></div></section><section class="wrap" id="contact"><h2>Contact Us</h2><div class="card"><h3>Trincomalee District Cricket Development Society</h3><p>Trincomalee, Eastern Province, Sri Lanka</p><p>Official enquiry details will be published here once confirmed.</p><a href="/portal">Open the registration portal</a></div></section></main>`}
 <main id="portal" class="wrap portal${authUi.admin ? (signedIn?' erp-dashboard':' erp-login') : ''}" hidden>
 ${authUi.admin && signedIn ? `<aside class="erp-sidebar">
@@ -444,7 +444,7 @@ if (!portal && clubList) {
     try {
       await api('team',{name:registration.elements.name.value});
       registration.reset();
-      notice.innerHTML='Club registered. <a href="/portal#club-rosters">Register your players</a>.';
+      notice.innerHTML='Club submitted for committee approval. <a href="/portal#club-rosters">Check your registration status</a>.';
       await loadClubs();
     } catch(error) {
       notice.textContent=error.message;
@@ -496,7 +496,10 @@ function renderAdmin(data) {
     return '<article class="card admin-entry" data-state="'+esc(e.state)+'"><div class="roster-heading"><h3>'+esc(e.name)+'</h3><span class="tag">'+esc(e.state)+'</span></div>'+
       '<p>Payment reference · '+esc(e.payment)+'</p>'+list+form('review','<label class="check"><input name="paid" type="checkbox" '+(e.paid?'checked':'')+'> Payment verified</label>'+select,'Save decision',e.id)+'</article>';
   }).join('');
-  const clubs=data.clubs.map(club=>'<details class="card admin-club" data-club="'+esc(club.id)+'"><summary><strong>'+esc(club.name)+'</strong> · '+esc(club.player_count)+' registered</summary><div class="admin-detail-body"></div></details>').join('');
+  const clubs=data.clubs.map(club=>'<details class="card admin-club" data-club="'+esc(club.id)+'"><summary><strong>'+esc(club.name)+'</strong> · '+esc(club.player_count)+' registered <span class="tag">'+esc(club.club_status)+'</span></summary>'+
+    form('review','<input type="hidden" name="kind" value="club"><label>Club decision<select name="state">'+
+      ['Pending','Approved','Declined'].map(state=>'<option'+(state===club.club_status?' selected':'')+'>'+state+'</option>').join('')+
+      '</select></label>','Save club decision',club.id)+'<div class="admin-detail-body"></div></details>').join('');
   const filters='<label>Filter by status<select id="entry-status"><option value="">All entries</option><option>Pending</option><option>Approved</option><option>Declined</option></select></label><p id="entry-filter-count" role="status"></p>';
   const workspace=document.querySelector('#workspace');
   const previousStatus=workspace.querySelector('#entry-status')?.value || '';
@@ -551,6 +554,10 @@ function render(data) {
   const today = new Date().toISOString().slice(0,10);
   const invites = data.memberships.map(m=>card('<strong>'+esc(m.name)+'</strong><p>'+esc(m.state)+'</p>'+(m.state==='Invited'?form('accept','','Accept invitation',m.id):''))).join('');
   const teams = data.teams.map(t=>{
+    if(t.club_status!=='Approved'){
+      const message=t.club_status==='Declined'?'Contact the committee about your registration.':'You can add players after the committee approves your club.';
+      return card('<h3>'+esc(t.name)+'</h3><p><strong>'+esc(t.club_status)+'</strong></p><p>'+message+'</p>');
+    }
     const registered=t.members.filter(m=>m.state==='Accepted').length;
     const count=registered+' registered '+(registered===1?'player':'players');
     const roster=t.members.length ? '<ul class="roster-list">'+t.members.map(m=>'<li>'+esc(m.name)+(m.state==='Accepted'?'':' <span>'+esc(m.state)+'</span>')+'</li>').join('')+'</ul>' : '<p>No players registered yet.</p>';
@@ -598,7 +605,7 @@ if (portal && signedIn) {
     const b=f.querySelector('button');
     const data=Object.fromEntries(new FormData(f));
     data.team=f.dataset.team;
-    if(f.dataset.action==='review') data.paid=f.elements.paid.checked;
+    if(f.dataset.action==='review' && f.elements.paid) data.paid=f.elements.paid.checked;
     b.disabled=true;
     notice.textContent='Saving…';
     try {
