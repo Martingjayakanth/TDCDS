@@ -95,7 +95,7 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
       const id = url.searchParams.get('id');
       if (!id) return reply({
         admin,rules,teams:admin ? await groupTeams(all) : [],
-        matches:rows.map(({id,home_name,away_name,starts,status})=>({id,home:home_name,away:away_name,starts,status}))
+        matches:rows.map(({id,home_name,away_name,starts,status,venue,stage})=>({id,home:home_name,away:away_name,starts,status,venue,stage}))
       });
       const row = rows.find(m=>m.id===id);
       need(row,'Match not found.',404);
