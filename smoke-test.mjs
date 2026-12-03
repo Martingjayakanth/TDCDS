@@ -118,8 +118,15 @@ async function run() {
   assert.equal((await call(detailQuery,'admin')).nic,'TEST123456');
   assert.ok((await call('clubs')).some(club=>club.name==='Trinco XI'));
   assert.ok(!(await call('teams')).some(team=>team.name==='Trinco XI'));
+  const photoUrl='/api/players?photo='+registered.id+'&club='+club.id;
   assert.deepEqual((await call('players')).filter(player=>player.team==='Trinco XI'),
-    [{name:'New Player',team:'Trinco XI'}]);
+    [{name:'New Player',team:'Trinco XI',photoUrl}]);
+  assert.ok((await call('players')).some(player=>player.team==='Home XI' && player.photoUrl===null));
+  const photoResponse=await worker.fetch(new Request(host+photoUrl),env);
+  assert.equal(photoResponse.status,200);
+  assert.equal(photoResponse.headers.get('content-type'),'image/png');
+  assert.deepEqual(Buffer.from(await photoResponse.arrayBuffer()),Buffer.from(registration.photo.split(',')[1],'base64'));
+  await call('players?photo='+registered.id+'&club=Home',null,undefined,404);
   assert.deepEqual((await call('portal','clubowner')).teams[0].members,[{name:'New Player',state:'Accepted'}]);
   await call('matches',null,undefined,401);
   await call('matches','manager1',{action:'group',team:'Home',group:'A'},403);

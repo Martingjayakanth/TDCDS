@@ -7,6 +7,18 @@ const reply = (data, status = 200) => Response.json(data, {
 const fail = (message, status = 400) => reply({error: message}, status);
 const clean = (value, max) => typeof value === 'string' && value.trim().length <= max ? value.trim() : '';
 
+function decodePlayerPhoto(value) {
+  const photo = typeof value==='string' ? value.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/) : null;
+  let bytes;
+  try { if (photo) bytes=atob(photo[2]); } catch { /* Validation below handles invalid encoding. */ }
+  const validPhoto = bytes && bytes.length<=512*1024 && (
+    photo[1]==='jpeg' && bytes.startsWith('\xff\xd8\xff') ||
+    photo[1]==='png' && bytes.startsWith('\x89PNG\r\n\x1a\n') ||
+    photo[1]==='webp' && bytes.startsWith('RIFF') && bytes.slice(8,12)==='WEBP'
+  );
+  return validPhoto ? {format:photo[1],bytes} : null;
+}
+
 export function isAdminEmail(email, allowedEmails = '') {
   const address = email?.trim().toLowerCase();
   return Boolean(address && allowedEmails.split(',').some(value => value.trim().toLowerCase() === address));
@@ -36,9 +48,28 @@ export default {
         if (['/api/match-centre','/api/matches'].includes(path)) return await matchApi(matchContext);
         if (path === '/api/teams') return reply(await all("SELECT t.name FROM teams t JOIN entries e ON e.team=t.id WHERE e.state='Approved' ORDER BY t.name"));
         if (path === '/api/clubs') return reply(await all('SELECT name FROM teams ORDER BY name'));
-        if (path === '/api/players') return reply(await all(`SELECT p.name,t.name AS team
-          FROM members m JOIN players p ON p.id=m.player JOIN teams t ON t.id=m.team
-          WHERE m.state='Accepted' ORDER BY p.name,t.name`));
+        if (path === '/api/players') {
+          if (url.searchParams.has('photo')) {
+            const player = clean(url.searchParams.get('photo'),36);
+            const club = clean(url.searchParams.get('club'),36);
+            if (!player || !club) return fail('Player photo was not found.',404);
+            const row = await q(`SELECT d.photo FROM player_registration_details d
+              JOIN members m ON m.team=d.team AND m.player=d.player
+              WHERE d.team=? AND d.player=? AND m.state='Accepted'`,club,player).first();
+            const photo = decodePlayerPhoto(row?.photo);
+            if (!photo) return fail('Player photo was not found.',404);
+            return new Response(Uint8Array.from(photo.bytes, char=>char.charCodeAt(0)), {
+              headers:{'content-type':'image/'+photo.format,'x-content-type-options':'nosniff','cache-control':'no-store'}
+            });
+          }
+          const rows = await all(`SELECT p.name,t.name AS team,d.player AS photo_player,d.team AS photo_club
+            FROM members m JOIN players p ON p.id=m.player JOIN teams t ON t.id=m.team
+            LEFT JOIN player_registration_details d ON d.team=m.team AND d.player=m.player
+            WHERE m.state='Accepted' ORDER BY p.name,t.name`);
+          return reply(rows.map(({name,team,photo_player,photo_club})=>({
+            name,team,photoUrl:photo_player ? '/api/players?'+new URLSearchParams({photo:photo_player,club:photo_club}) : null
+          })));
+        }
         if (path === '/api/admin') {
           if (!admin) return fail('Committee access is required.',403);
           const club = clean(url.searchParams.get('club'),36);
@@ -94,15 +125,7 @@ export default {
         if (!["Right-hand bat","Left-hand bat","Not specified"].includes(batting) || !["Does not bowl","Right-arm pace","Left-arm pace","Right-arm off-spin","Right-arm leg-spin","Left-arm orthodox spin","Left-arm wrist spin","Other"].includes(bowling)) {
           return fail('Choose a batting and bowling style.');
         }
-        const photo = typeof body.photo==='string' ? body.photo.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/) : null;
-        let bytes;
-        try { if (photo) bytes=atob(photo[2]); } catch { /* Validation below handles invalid encoding. */ }
-        const validPhoto = bytes && bytes.length<=512*1024 && (
-          photo[1]==='jpeg' && bytes.startsWith('\xff\xd8\xff') ||
-          photo[1]==='png' && bytes.startsWith('\x89PNG\r\n\x1a\n') ||
-          photo[1]==='webp' && bytes.startsWith('RIFF') && bytes.slice(8,12)==='WEBP'
-        );
-        if (!validPhoto) return fail('Upload a JPG, PNG or WebP player photo up to 512 KB.');
+        if (!decodePlayerPhoto(body.photo)) return fail('Upload a JPG, PNG or WebP player photo up to 512 KB.');
         const existing = await q(`SELECT p.id FROM members m JOIN players p ON p.id=m.player
           WHERE m.team=? AND lower(p.name)=lower(?) AND p.dob=?`,teamId,name,dob).first();
         const playerId = existing?.id || crypto.randomUUID();

@@ -27,7 +27,11 @@ export function page(signedIn, authUi = {}) {
 }
 .player-search{display:grid;gap:.35rem;max-width:27rem;margin-bottom:1rem}
 .player-search input{width:100%;min-height:44px;padding:.65rem .8rem;border:1px solid var(--line);border-radius:.5rem}
-#player-list .card h3,#player-list .card p{overflow-wrap:anywhere}
+#player-list .card h3,#player-list .card p{overflow-wrap:anywhere;margin:0}
+.player-card-content{display:flex;align-items:center;gap:1rem;min-height:4.5rem}
+.player-card-content p{margin-top:.25rem!important}
+.player-avatar{width:4.5rem;height:4.5rem;flex:none;display:grid;place-items:center;position:relative;overflow:hidden;border-radius:.6rem;background:#e9f0fb;color:#244a83;font-weight:750}
+.player-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 
 :root{--navy:#101e41;--gold:#ecc66a}.header,.footer{background:var(--navy)}.scores-overview .card{border-top:3px solid var(--gold)}.cricket-stats{padding-left:1.3rem}.cricket-stats li{margin:.65rem 0}.cricket-stats span{font-weight:700}
 
@@ -563,7 +567,7 @@ function render(data) {
       field('Date of birth','dob','date').replace(' type="date"',' type="date" max="'+today+'"')+
       field('National Identity Card (NIC) number','nic','text','',20)+field('Mobile number','mobile','tel','',25)+
       '<label class="registration-wide">Address<textarea name="address" rows="3" maxlength="300" required></textarea></label>'+
-      '<label class="registration-wide">Player photo <small>JPG, PNG or WebP, up to 512 KB</small><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label></div></fieldset>';
+      '<label class="registration-wide">Player photo <small>Shown in the public Players directory. JPG, PNG or WebP, up to 512 KB.</small><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label></div></fieldset>';
     const playing='<fieldset><legend>Playing profile</legend><div class="registration-fields">'+
       stylePicker('Batting style','batting',["Right-hand bat","Left-hand bat","Not specified"])+
       stylePicker('Bowling style','bowling',["Does not bowl","Right-arm pace","Left-arm pace","Right-arm off-spin","Right-arm leg-spin","Left-arm orthodox spin","Left-arm wrist spin","Other"])+
@@ -637,8 +641,14 @@ function startPlayerDirectory() {
     const club=playerClub.value;
     const found=players.filter(row=>(!club || row.team===club) && (row.name+' '+row.team).toLowerCase().includes(term));
     playerCount.textContent=found.length ? found.length+(found.length===1?' player':' players') : (term || club)?'No players match these filters.':'Players will appear here when their clubs register them.';
-    playerList.innerHTML=found.map(row=>card('<h3>'+esc(row.name)+'</h3><p>'+esc(row.team)+'</p>')).join('');
+    playerList.innerHTML=found.map(row=>{
+      const initials=row.name.trim().split(/\\s+/).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toUpperCase();
+      const photo=row.photoUrl ? '<img src="'+esc(row.photoUrl)+'" alt="" width="72" height="72" loading="lazy" decoding="async">' : '';
+      return card('<div class="player-card-content"><span class="player-avatar" aria-hidden="true">'+esc(initials)+photo+
+        '</span><div><h3>'+esc(row.name)+'</h3><p>'+esc(row.team)+'</p></div></div>');
+    }).join('');
   }
+  playerList.addEventListener('error',event=>{if(event.target.matches('img'))event.target.remove();},true);
   playerFilter.addEventListener('input',renderPlayers);
   playerClub.addEventListener('change',renderPlayers);
   api('players').then(rows=>{
