@@ -49,7 +49,7 @@ async function run() {
   for (const signedIn of [true,false]) new Script(page(signedIn).split('<script>')[1].split('</script>')[0]);
   const {readFileSync}=await import('node:fs');
   const schema=['0000_portal','0001_matches'].map(name=>readFileSync('drizzle/'+name+'.sql','utf8')).join('\n');
-  const statements=[schema,`CREATE TABLE player_registration_details (
+  const statements=[schema,"ALTER TABLE teams ADD COLUMN club_status TEXT NOT NULL DEFAULT 'Approved';",`CREATE TABLE player_registration_details (
   team TEXT NOT NULL,
   player TEXT NOT NULL,
   nic TEXT NOT NULL,
@@ -66,7 +66,7 @@ async function run() {
 `];
   const squads={};
   for(const [name,owner,legacy] of [['Home','manager1',true],['Away','manager2',false]]) {
-    statements.push("INSERT INTO teams VALUES('"+name+"','"+owner+"','"+name+" XI');");
+    statements.push("INSERT INTO teams(id,owner,name) VALUES('"+name+"','"+owner+"','"+name+" XI');");
     squads[name]=Array.from({length:12},(_,i)=>({code:name+i,name:name+' Player '+i,dob:i<4?'1980-01-01':'2000-01-01'}));
     for(const p of squads[name]) {
       statements.push("INSERT INTO players VALUES('"+p.code+"','"+p.code+"','"+p.name+"','"+p.dob+"');");
@@ -98,6 +98,12 @@ async function run() {
   await call('player','newplayer',{name:'New Player',dob:'2000-01-01'},403);
   await call('team','clubowner',{name:'Trinco XI'});
   const club=(await call('portal','clubowner')).teams[0];
+  assert.equal(club.club_status,'Pending');
+  assert.ok(!(await call('clubs')).some(row=>row.name==='Trinco XI'));
+  await call('review','clubowner',{team:club.id,kind:'club',state:'Approved'},403);
+  await call('player','clubowner',{team:club.id,name:'New Player',dob:'2000-01-01'},403);
+  await call('review','admin',{team:club.id,kind:'club',state:'Approved'});
+  assert.equal((await call('portal','clubowner')).teams[0].club_status,'Approved');
   const registration={team:club.id,name:'New Player',dob:'2000-01-01',nic:'TEST123456',mobile:'0700000000',address:'Test address',
     photo:'data:image/png;base64,iVBORw0KGgo=',batting:'Right-hand bat',bowling:'Does not bowl',wicketkeeper:true,allRounder:true};
   await call('player','newplayer',registration,403);
