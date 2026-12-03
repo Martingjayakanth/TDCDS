@@ -114,6 +114,9 @@ async function run() {
     {nic:'TEST123456',wicketkeeper:1,all_rounder:1});
   await call('player','clubowner',registration);
   assert.ok(!(await call('players')).some(row=>row.name==='New Player'));
+  await call('player','manager1',{...registration,team:'Home',name:'Duplicate Player',nic:'test123456'},409);
+  await call('player','clubowner',{...registration,name:'Duplicate Player'},409);
+  assert.ok((await call('admin','admin')).clubs.some(row=>row.id===club.id && Number(row.pending_count)===1));
   const [pending]=(await call('admin?club='+club.id,'admin')).players;
   assert.equal(pending.state,'Pending');
   const decision={team:club.id,player:pending.id,kind:'player',state:'Approved'};
