@@ -532,7 +532,7 @@ function renderAdmin(data) {
     const query=new URLSearchParams({club:club.dataset.club});
     lazyAdminDetails(club,async content=>{
       const roster=await api('admin?'+query);
-      content.innerHTML=roster.players.map(player=>'<details class="admin-player" data-player="'+esc(player.id)+'"><summary>'+esc(player.name)+' · '+esc(player.state==='Accepted'?'Registered':player.state)+'</summary><div class="admin-detail-body"></div></details>').join('') || '<p>No players registered yet.</p>';
+      content.innerHTML=roster.players.map(player=>'<details class="admin-player" data-player="'+esc(player.id)+'"><summary>'+esc(player.name)+' · '+esc(player.state==='Accepted'?'Approved':player.state)+'</summary><div class="admin-detail-body"></div></details>').join('') || '<p>No players registered yet.</p>';
       for(const detail of content.querySelectorAll('.admin-player')){
         lazyAdminDetails(detail,async body=>{
           const params=new URLSearchParams(query);
@@ -544,7 +544,11 @@ function renderAdmin(data) {
           const photo=/^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(player.photo || '') ?
             '<img class="admin-player-photo" src="'+esc(player.photo)+'" alt="Photo of '+esc(player.name)+'">' : '';
           body.innerHTML=photo+'<dl>'+fields.filter(([,value])=>value!=null).map(([label,value])=>'<dt>'+label+'</dt><dd>'+esc(value)+'</dd>').join('')+'</dl>'+
-            (player.nic?'':'<p>This player was registered before the extended form.</p>');
+            (player.nic?'':'<p>This player was registered before the extended form.</p>')+
+            (roster.players.find(row=>row.id===detail.dataset.player)?.state==='Pending'?
+              form('review','<input type="hidden" name="kind" value="player"><input type="hidden" name="player" value="'+esc(detail.dataset.player)+'">'+
+                '<label>Player decision<select name="state" required><option value="">Select decision</option><option>Approved</option><option>Declined</option></select></label>',
+                'Save player decision',club.dataset.club):'');
         });
       }
     });
@@ -559,7 +563,7 @@ function render(data) {
       return card('<h3>'+esc(t.name)+'</h3><p><strong>'+esc(t.club_status)+'</strong></p><p>'+message+'</p>');
     }
     const registered=t.members.filter(m=>m.state==='Accepted').length;
-    const count=registered+' registered '+(registered===1?'player':'players');
+    const count=registered+' approved '+(registered===1?'player':'players');
     const roster=t.members.length ? '<ul class="roster-list">'+t.members.map(m=>'<li>'+esc(m.name)+(m.state==='Accepted'?'':' <span>'+esc(m.state)+'</span>')+'</li>').join('')+'</ul>' : '<p>No players registered yet.</p>';
     const status = t.state ? '<p><strong>Entry '+esc(t.state)+'</strong>  ·  Payment '+(t.paid?'verified':'awaiting verification')+'</p><p>Entry reference  ·  <code>'+esc(t.id)+'</code></p>' : '';
     const remaining=Math.max(0,11-registered);
@@ -586,7 +590,7 @@ function render(data) {
       '<div class="roster-entry"><h4>Season 05 entry</h4>'+status+enter+'</div></article>';
   }).join('');
   document.querySelector('#workspace').innerHTML='<section id="club-rosters"><h2>Club rosters</h2><p><a href="/clubs.html">Register a club</a></p>'+
-    (teams?'<p>Season 05 entry requires at least 11 registered players and a payment reference for the LKR 20,000 team entry fee. Contact the committee for payment instructions.</p><div class="grid">'+teams+'</div>':'<p>Register your club to add players.</p>')+'</section>'+
+    (teams?'<p>Season 05 entry requires at least 11 approved players and a payment reference for the LKR 20,000 team entry fee. Contact the committee for payment instructions.</p><div class="grid">'+teams+'</div>':'<p>Register your club to add players.</p>')+'</section>'+
     (invites?section('Existing team invitations',invites):'');
 }
 if (portal && signedIn) {
@@ -597,7 +601,7 @@ if (portal && signedIn) {
     renderDashboard(data);
     if(location.hash==='#club-rosters') document.querySelector('#club-rosters')?.scrollIntoView();
   }).catch(error=>workspace.textContent=error.message);
-  const success={player:'Player registered and listed in Players.',team:'Club registered.',invite:'Roster updated.',accept:'Invitation accepted.',enter:'Tournament entry submitted for committee review.',review:'Decision saved.'};
+  const success={player:'Player submitted for committee approval.',team:'Club registered.',invite:'Roster updated.',accept:'Invitation accepted and submitted for committee approval.',enter:'Tournament entry submitted for committee review.',review:'Decision saved.'};
   workspace.addEventListener('submit',async event=>{
     const f=event.target;
     if(!f.matches('form[data-action]')) return;
