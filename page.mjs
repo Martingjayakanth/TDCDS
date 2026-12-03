@@ -317,7 +317,7 @@ summary:focus-visible{outline:3px solid #bd8224;outline-offset:3px}
 ${signedIn?(authUi.admin?'<p>Review tournament entries, manage fixtures and approve results.</p>':'<p>Manage your club, register players and submit tournament entries.</p>')+'<p id="notice" class="notice" role="status"></p><div id="workspace">Loading your portal.</div>':(authUi.signIn || '<div class="card"><h2>Sign in to register</h2><p>Use your ChatGPT account to register as a player, manage a team, or submit a tournament entry.</p><a class="button" target="_top" href="/signin-with-chatgpt?return_to=%2Fportal">Sign in with ChatGPT</a></div>')}
 ${signedIn?'<section id="match-workspace"><h2>Tournament matches</h2><p class="notice" id="match-notice" role="status"></p><div id="match-recovery" class="inline" hidden><button type="button" data-retry>Retry pending update</button><button type="button" class="muted" data-discard>Discard and reload</button></div><div id="match-controls"></div><label>Fixture<select id="match-select"><option>Loading fixtures.</option></select></label><div id="match-detail"></div></section>':''}
 </main>
-<footer class="footer"><div class="wrap"><strong>Trincomalee District Cricket Development Society</strong><span>Trinco Premier T20 Cricket League · TDCDS &amp; TS40</span><a href="/admin">Admin sign in</a></div></footer>
+<footer class="footer"><div class="wrap"><strong>Trincomalee District Cricket Development Society</strong><span>Trinco Premier T20 Cricket League · TDCDS &amp; TS40</span></div></footer>
 <script>
 const adminPage = location.pathname === '/admin';
 const portal = adminPage || location.pathname === '/portal';
