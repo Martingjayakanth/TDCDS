@@ -30,7 +30,7 @@ function authPage(mode, outcome, clubRegistration, adminLogin, status=200) {
   const next = adminLogin ? 'next=admin' : clubRegistration ? 'next=clubs' : '';
   const query = next ? '?'+next : '';
   const signingUp = !adminLogin && mode==='signup';
-  const label=adminLogin?'Admin sign in':signingUp?'Create a club account':'Club sign in';
+  const label=signingUp?'Create a club account':'Sign in';
   const messages=new Map([
     ['denied','Use an authorized TDCDS admin account to sign in here.'],
     ['check','Check your email for a confirmation link, then return here to sign in.'],
@@ -43,7 +43,7 @@ function authPage(mode, outcome, clubRegistration, adminLogin, status=200) {
     '<label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label>'+
     '<label>Password<input type="password" name="password" autocomplete="'+(signingUp?'new-password':'current-password')+'" minlength="8" maxlength="128" required></label>'+
     '<div><button>'+label+'</button></div></form>'+
-    (adminLogin?'<p><a href="/portal">Club sign in</a></p>':'<p><a href="/portal'+(signingUp?query:'?mode=signup'+(next?'&'+next:''))+'">'+(signingUp?'Back to sign in':'Create a club account')+'</a></p>')+'</div>'
+    (adminLogin?'':'<p><a href="/portal'+(signingUp?query:'?mode=signup'+(next?'&'+next:''))+'">'+(signingUp?'Back to sign in':'Create a club account')+'</a></p>')+'</div>'
   }),status);
 }
 
@@ -65,7 +65,11 @@ async function handleRequest(request) {
     const route=visible || '';
     const clubRegistration=inbound.searchParams.get('next')==='clubs' ||
       (route==='callback' && (request.headers.get('cookie') || '').split(';').some(cookie=>cookie.trim()==='tdcds_registration=clubs'));
-    const adminLogin=route==='admin' || route==='signin' && inbound.searchParams.get('next')==='admin';
+    const adminLogin=route==='admin' ||
+      ['signin','signout'].includes(route) && inbound.searchParams.get('next')==='admin';
+    const adminSession=adminLogin || route==='review' ||
+      route==='matches' && inbound.searchParams.get('next')==='admin';
+    const adminCookiePrefix='tdcds-erp-';
     const afterAuth=adminLogin?'/admin':clubRegistration?'/clubs.html':route==='callback'?'/':'/portal';
     const authNotice=notice=>(adminLogin?'/admin':'/portal')+'?notice='+notice+(clubRegistration?'&next=clubs':'');
     const canAdmin = user => Boolean(user?.email_confirmed_at && isAdminEmail(user.email,process.env.TDCDS_ADMIN_EMAILS));
@@ -74,9 +78,11 @@ async function handleRequest(request) {
     const sdk=process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY && !publicActions.includes(route) ? await import('@supabase/ssr') : null;
     const cookies=[];
     const authOptions = {cookies:{
-      getAll:()=>sdk.parseCookieHeader(request.headers.get('cookie') || ''),
+      getAll:()=>sdk.parseCookieHeader(request.headers.get('cookie') || '')
+        .filter(({name})=>name.startsWith(adminCookiePrefix)===adminSession)
+        .map(cookie=>adminSession?{...cookie,name:cookie.name.slice(adminCookiePrefix.length)}:cookie),
       setAll:values=>{for(const {name,value,options} of values) {
-        cookies.push(sdk.serializeCookieHeader(name,value,{...options,path:'/',httpOnly:true,secure:inbound.protocol==='https:' || origin.startsWith('https:'),sameSite:'lax'}));
+        cookies.push(sdk.serializeCookieHeader(adminSession?adminCookiePrefix+name:name,value,{...options,path:'/',httpOnly:true,secure:inbound.protocol==='https:' || origin.startsWith('https:'),sameSite:'lax'}));
       }}
     }};
     const auth = sdk
@@ -125,6 +131,7 @@ async function handleRequest(request) {
       return finish(!adminLogin && clubRegistration ? redirect('/clubs.html') : html(page(true,{signOut,admin:adminLogin})),cookies);
     }
     if(!isPublic && !user) return finish(apiError('Sign in to continue.',401),cookies);
+    if(adminSession && !canAdmin(user)) return finish(apiError('Committee access is required.',403),cookies);
     if(!process.env.TDCDS_DATABASE_URL) return finish(apiError('The tournament database is temporarily unavailable.',503),cookies);
     if (request.method==='POST' && request.headers.get('origin')!==origin) return apiError('Request origin could not be verified.',403);
     try {
@@ -147,7 +154,7 @@ async function handleRequest(request) {
         const target=new URL('/api/'+route,origin);
         for(const [key,value] of inbound.searchParams) if(!['__route','__page'].includes(key)) target.searchParams.append(key,value);
         const body=request.method==='POST' ? await request.text() : undefined;
-        const response=await worker.fetch(new Request(target,{method:request.method,headers,body}),{DB:sqlAdapter(client),TDCDS_ADMIN_EMAILS:process.env.TDCDS_ADMIN_EMAILS});
+        const response=await worker.fetch(new Request(target,{method:request.method,headers,body}),{DB:sqlAdapter(client),TDCDS_ADMIN_EMAILS:adminSession?process.env.TDCDS_ADMIN_EMAILS:undefined});
         await client.query(response.ok?'COMMIT':'ROLLBACK');
         return finish(response,cookies);
       } catch(error) {

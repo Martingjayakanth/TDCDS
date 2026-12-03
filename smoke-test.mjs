@@ -85,11 +85,12 @@ async function run() {
   assert.equal((await call('admin','admin')).entries.length,2);
   await call('review','manager1',{team:'Home',state:'Declined'},403);
   const adminSignIn=await (await GET(new Request(host+'/admin?mode=signup'))).text();
-  assert.match(adminSignIn,/<h1>Admin Sign In<\/h1>/);
+  assert.match(adminSignIn,/<h1>TDCDS ERP Login<\/h1>/);
   assert.match(adminSignIn,/action="\/api\/signin\?next=admin"/);
+  assert.doesNotMatch(adminSignIn.split('<script>')[0],/<nav\b|href="\/portal|id="public"/);
   assert.doesNotMatch(adminSignIn,/action="\/api\/signup/);
   const clubSignIn=await (await GET(new Request(host+'/portal?mode=signup'))).text();
-  assert.match(clubSignIn,/<h1>TDCDS ERP<\/h1>/);
+  assert.match(clubSignIn,/<h1>Club Login<\/h1>/);
   assert.doesNotMatch(clubSignIn,/<a href="\/admin"/);
   assert.match(clubSignIn,/action="\/api\/signup"/);
   await call('player','newplayer',{name:'New Player',dob:'2000-01-01'},403);

@@ -13,7 +13,9 @@ export function startMatchUi() {
   const grid = html=>'<div class="grid">'+html+'</div>';
   const table = (head,rows)=>'<div class="score-table"><table><thead><tr>'+head.map(cell=>'<th scope="col">'+escape(cell)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+escape(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
   const request = async (path,body)=>{
-    const response=await fetch('/api/'+path,body ? {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)} : undefined);
+    const url=new URL('/api/'+path,location.origin);
+    if(location.pathname==='/admin') url.searchParams.set('next','admin');
+    const response=await fetch(url,body ? {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)} : undefined);
     const data=await response.json();
     if(!response.ok) throw Object.assign(new Error(data.error || 'Request failed.'),{status:response.status});
     return data;
