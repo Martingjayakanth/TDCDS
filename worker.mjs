@@ -41,8 +41,25 @@ export default {
           WHERE m.state='Accepted' ORDER BY p.name,t.name`));
         if (path === '/api/admin') {
           if (!admin) return fail('Committee access is required.',403);
+          const club = clean(url.searchParams.get('club'),36);
+          const player = clean(url.searchParams.get('player'),36);
+          if (club && player) {
+            const record = await q(`SELECT p.name,p.dob,d.nic,d.mobile,d.address,d.photo,d.batting,d.bowling,d.wicketkeeper,d.all_rounder
+              FROM members m JOIN players p ON p.id=m.player
+              LEFT JOIN player_registration_details d ON d.team=m.team AND d.player=m.player
+              WHERE m.team=? AND m.player=?`,club,player).first();
+            return record ? reply(record) : fail('Player registration was not found.',404);
+          }
+          if (club) {
+            if (!await q('SELECT id FROM teams WHERE id=?',club).first()) return fail('Club was not found.',404);
+            const players = await all(`SELECT p.id,p.name,m.state FROM members m
+              JOIN players p ON p.id=m.player WHERE m.team=? ORDER BY p.name`,club);
+            return reply({players});
+          }
+          const clubs = await all(`SELECT t.id,t.name,COUNT(CASE WHEN m.state='Accepted' THEN 1 END) AS player_count
+            FROM teams t LEFT JOIN members m ON m.team=t.id GROUP BY t.id,t.name ORDER BY t.name`);
           const entries = await all('SELECT t.id,t.name,e.state,e.paid,e.payment,e.squad FROM entries e JOIN teams t ON t.id=e.team ORDER BY t.name');
-          return reply({entries});
+          return reply({clubs,entries});
         }
         if (path !== '/api/portal') return fail('Page not found.', 404);
         const teams = await all('SELECT t.*,e.state,e.paid,e.payment FROM teams t LEFT JOIN entries e ON e.team=t.id WHERE t.owner=? ORDER BY t.name', user);
