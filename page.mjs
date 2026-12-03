@@ -245,6 +245,15 @@ summary:focus-visible{outline:3px solid #bd8224;outline-offset:3px}
 .registration-fields small{display:block;color:#47617f;font-weight:400}
 .registration-fields input[type="file"]{width:100%;max-width:100%}
 @media(max-width:650px){.registration-fields{grid-template-columns:1fr}}
+
+.admin-club summary,.admin-player summary{cursor:pointer}
+.admin-club .admin-detail-body,.admin-player .admin-detail-body{padding-top:.5rem}
+.admin-player{padding:.5rem 0;border-top:1px solid var(--line)}
+.admin-player-photo{display:block;width:6rem;height:6rem;object-fit:cover;border-radius:.45rem}
+.admin-detail-body dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.35rem .8rem}
+.admin-detail-body dt{font-weight:700}
+.admin-detail-body dd{margin:0;overflow-wrap:anywhere}
+.admin-entry[hidden]{display:none}
 </style></head><body>
 ${authUi.admin ? '' : `<header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="80" height="80"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links site-links" aria-label="Main navigation"><a href="/">Home</a><a href="/about.html">About</a><details class="tournament-menu">
   <summary>Tournaments</summary>
@@ -387,14 +396,69 @@ const field = (label, name, type='text', value='', max=100) => '<label>'+label+'
 const form = (action, body, button, team='') => '<form data-action="'+action+'" data-team="'+esc(team)+'">'+body+'<div><button type="submit">'+button+'</button></div></form>';
 const section = (title, body) => '<section><h2>'+title+'</h2>'+body+'</section>';
 const card = body => '<div class="card">'+body+'</div>';
+function lazyAdminDetails(details, load) {
+  details.addEventListener('toggle', async ()=>{
+    if(!details.open || details.dataset.loaded) return;
+    details.dataset.loaded='true';
+    const content=details.querySelector('.admin-detail-body');
+    content.textContent='Loading…';
+    try {
+      await load(content);
+    } catch(error) {
+      delete details.dataset.loaded;
+      content.textContent=error.message+' Close and reopen to retry.';
+    }
+  });
+}
 function renderAdmin(data) {
   const review = data.entries.map(e=>{
     const roster=JSON.parse(e.squad);
     const list='<details><summary>Submitted squad  ·  '+roster.length+' players</summary><ul>'+roster.map(p=>'<li>'+esc(p.name)+'  ·  '+esc(p.dob)+'</li>').join('')+'</ul></details>';
     const select='<label>Entry decision<select name="state">'+['Pending','Approved','Declined'].map(s=>'<option'+(s===e.state?' selected':'')+'>'+s+'</option>').join('')+'</select></label>';
-    return card('<h3>'+esc(e.name)+'</h3><p>Payment reference  ·  '+esc(e.payment)+'</p>'+list+form('review','<label class="check"><input name="paid" type="checkbox" '+(e.paid?'checked':'')+'> Payment verified</label>'+select,'Save decision',e.id));
+    return '<article class="card admin-entry" data-state="'+esc(e.state)+'"><div class="roster-heading"><h3>'+esc(e.name)+'</h3><span class="tag">'+esc(e.state)+'</span></div>'+
+      '<p>Payment reference · '+esc(e.payment)+'</p>'+list+form('review','<label class="check"><input name="paid" type="checkbox" '+(e.paid?'checked':'')+'> Payment verified</label>'+select,'Save decision',e.id)+'</article>';
   }).join('');
-  document.querySelector('#workspace').innerHTML=section('Committee review',review||card('No tournament entries awaiting review.'));
+  const clubs=data.clubs.map(club=>'<details class="card admin-club" data-club="'+esc(club.id)+'"><summary><strong>'+esc(club.name)+'</strong> · '+esc(club.player_count)+' registered</summary><div class="admin-detail-body"></div></details>').join('');
+  const filters='<label>Filter by status<select id="entry-status"><option value="">All entries</option><option>Pending</option><option>Approved</option><option>Declined</option></select></label><p id="entry-filter-count" role="status"></p>';
+  const workspace=document.querySelector('#workspace');
+  const previousStatus=workspace.querySelector('#entry-status')?.value || '';
+  workspace.innerHTML=section('Tournament approvals',review?filters+'<div class="grid">'+review+'</div>':card('No tournament entries have been submitted.'))+
+    section('Club and player submissions',clubs?'<div class="grid">'+clubs+'</div>':card('No clubs have registered yet.'));
+  const status=workspace.querySelector('#entry-status');
+  if(status) {
+    const filter=()=>{
+      let shown=0;
+      for(const entry of workspace.querySelectorAll('.admin-entry')){
+        entry.hidden=Boolean(status.value && entry.dataset.state!==status.value);
+        if(!entry.hidden) shown++;
+      }
+      workspace.querySelector('#entry-filter-count').textContent=shown===1?'1 entry':shown+' entries';
+    };
+    status.value=previousStatus;
+    status.addEventListener('change',filter);
+    filter();
+  }
+  for(const club of workspace.querySelectorAll('.admin-club')) {
+    const query=new URLSearchParams({club:club.dataset.club});
+    lazyAdminDetails(club,async content=>{
+      const roster=await api('admin?'+query);
+      content.innerHTML=roster.players.map(player=>'<details class="admin-player" data-player="'+esc(player.id)+'"><summary>'+esc(player.name)+' · '+esc(player.state==='Accepted'?'Registered':player.state)+'</summary><div class="admin-detail-body"></div></details>').join('') || '<p>No players registered yet.</p>';
+      for(const detail of content.querySelectorAll('.admin-player')){
+        lazyAdminDetails(detail,async body=>{
+          const params=new URLSearchParams(query);
+          params.set('player',detail.dataset.player);
+          const player=await api('admin?'+params);
+          const fields=[['Date of birth',player.dob],['NIC',player.nic],['Mobile',player.mobile],['Address',player.address],
+            ['Batting style',player.batting],['Bowling style',player.bowling],['Wicketkeeper',player.wicketkeeper===null?null:player.wicketkeeper?'Yes':'No'],
+            ['All-rounder',player.all_rounder===null?null:player.all_rounder?'Yes':'No']];
+          const photo=/^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(player.photo || '') ?
+            '<img class="admin-player-photo" src="'+esc(player.photo)+'" alt="Photo of '+esc(player.name)+'">' : '';
+          body.innerHTML=photo+'<dl>'+fields.filter(([,value])=>value!=null).map(([label,value])=>'<dt>'+label+'</dt><dd>'+esc(value)+'</dd>').join('')+'</dl>'+
+            (player.nic?'':'<p>This player was registered before the extended form.</p>');
+        });
+      }
+    });
+  }
 }
 function render(data) {
   const today = new Date().toISOString().slice(0,10);
