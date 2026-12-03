@@ -398,6 +398,7 @@ ${signedIn?`<section id="match-workspace">${authUi.admin?'':'<h2>Tournament matc
   ${authUi.admin?'<section id="setup" data-erp-panel hidden><h2>Tournament setup</h2>':''}
   <div id="match-controls"></div>
   ${authUi.admin?'</section><section id="matches" data-erp-panel hidden><h2>Fixtures &amp; results</h2>':''}
+  <div class="actions"><button class="muted" type="button" id="download-fixtures" disabled>Download fixtures (CSV)</button></div>
   <label class="erp-fixture">Fixture<select id="match-select"><option>Loading fixtures.</option></select></label>
   <div id="match-detail"></div>
   ${authUi.admin?'</section>':''}
@@ -457,13 +458,23 @@ const field = (label, name, type='text', value='', max=100) => '<label>'+label+'
 const form = (action, body, button, team='') => '<form data-action="'+action+'" data-team="'+esc(team)+'">'+body+'<div><button type="submit">'+button+'</button></div></form>';
 const section = (title, body) => '<section><h2>'+title+'</h2>'+body+'</section>';
 const card = body => '<div class="card">'+body+'</div>';
-function rosterCsv(rows) {
+function formatCsv(rows) {
   const cell=value=>{
     const raw=String(value ?? '');
     const safe=/^\\s*[=+@-]|^[\\t\\r\\n]/.test(raw) ? "'"+raw : raw;
     return '"'+safe.replaceAll('"','""')+'"';
   };
   return rows.map(row=>row.map(cell).join(',')).join('\\r\\n');
+}
+function downloadCsv(filename,rows) {
+  const url=URL.createObjectURL(new Blob(['\\uFEFF',formatCsv(rows)],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function lazyAdminDetails(details, load) {
   details.addEventListener('toggle', async ()=>{
@@ -592,14 +603,8 @@ function renderAdmin(data) {
           });
           if(!rosterRows.length) return;
           const headers=['Club','Player','Approval status','Wicketkeeper','All-rounder','Eligibility date','Over 40'];
-          const url=URL.createObjectURL(new Blob(['\\uFEFF',rosterCsv([headers,...rosterRows])],{type:'text/csv;charset=utf-8'}));
-          const link=document.createElement('a');
-          link.href=url;
-          link.download=(clubName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'club')+'-roster.csv';
-          document.body.append(link);
-          link.click();
-          link.remove();
-          setTimeout(()=>URL.revokeObjectURL(url),1000);
+          const slug=clubName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'club';
+          downloadCsv(slug+'-roster.csv',[headers,...rosterRows]);
         });
         controls.addEventListener('input',filter);
         controls.addEventListener('change',filter);
@@ -716,7 +721,7 @@ if (portal && signedIn) {
     } finally { b.disabled=false; }
   });
 }
-(${startMatchUi.toString()})();
+(${startMatchUi.toString()})(downloadCsv);
 function startPlayerDirectory() {
   const playerFilter=document.querySelector('#player-filter');
   const playerList=document.querySelector('#player-list');
