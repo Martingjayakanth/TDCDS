@@ -78,10 +78,9 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
       const rules = await rulesFor(q);
       const matches = (await all(matchSelect+' ORDER BY m.starts')).map(unpack);
       const teams = await groupTeams(all);
-      const squads = await all(`SELECT t.name AS team, e.squad FROM entries e
-        JOIN teams t ON t.id=e.team WHERE e.state='Approved' ORDER BY t.name`);
-      const players = squads.flatMap(({team,squad})=>JSON.parse(squad).map(({name})=>({name,team})))
-        .sort((a,b)=>a.name.localeCompare(b.name) || a.team.localeCompare(b.team));
+      const players = await all(`SELECT DISTINCT p.name, t.name AS team FROM members m
+        JOIN players p ON p.id=m.player JOIN teams t ON t.id=m.team
+        WHERE m.state='Accepted' ORDER BY p.name, t.name`);
       const standings = tableFor(teams,matches,rules);
       return reply({matches:matches.map(publicMatch),standings,players,leaders:tournamentLeaders(matches),rules:rules ? {
         win:rules.win,loss:rules.loss,tie:rules.tie,noResult:rules.noResult,tieBreak:rules.tieBreak,
