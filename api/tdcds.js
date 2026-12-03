@@ -74,7 +74,7 @@ async function handleRequest(request) {
     if (route==='callback' && request.method==='GET') {
       const code=inbound.searchParams.get('code');
       const {error}=auth && code ? await auth.exchangeCodeForSession(code) : {error:true};
-      return finish(redirect(error?'/portal?notice=error':'/portal'),cookies);
+      return finish(redirect(error?'/portal?notice=error':'/'),cookies);
     }
     if (['signin','signup','signout'].includes(route)) {
       if(request.method!=='POST') return apiError('Method not allowed.',405);
@@ -91,7 +91,7 @@ async function handleRequest(request) {
       if(email.length>254 || password.length<8 || password.length>128) return redirect('/portal?notice=error');
       const result=route==='signup' ? await auth.signUp({email,password,options:{emailRedirectTo:origin+'/api/callback'}})
         : await auth.signInWithPassword({email,password});
-      const destination=result.error?'/portal?notice=error':result.data.session?'/portal':'/portal?notice=check';
+      const destination=result.error?'/portal?notice=error':result.data.session?'/':'/portal?notice=check';
       return finish(redirect(destination),cookies);
     }
     const isPublic=request.method==='GET' && ['teams','match-centre'].includes(route);
