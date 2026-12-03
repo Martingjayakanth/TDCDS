@@ -79,7 +79,10 @@ export default {
               FROM members m JOIN players p ON p.id=m.player
               LEFT JOIN player_registration_details d ON d.team=m.team AND d.player=m.player
               WHERE m.team=? AND m.player=?`,club,player).first();
-            return record ? reply(record) : fail('Player registration was not found.',404);
+            if (!record) return fail('Player registration was not found.',404);
+            const history = await all(`SELECT event,actor,recorded_at FROM player_review_history
+              WHERE team=? AND player=? ORDER BY recorded_at DESC,id DESC`,club,player);
+            return reply({...record,history});
           }
           if (club) {
             if (!await q('SELECT id FROM teams WHERE id=?',club).first()) return fail('Club was not found.',404);
@@ -152,6 +155,10 @@ export default {
           address=excluded.address,photo=excluded.photo,batting=excluded.batting,bowling=excluded.bowling,
           wicketkeeper=excluded.wicketkeeper,all_rounder=excluded.all_rounder`,
           teamId,playerId,nic,mobile,address,body.photo,batting,bowling,body.wicketkeeper===true?1:0,body.allRounder===true?1:0).run();
+        if (!existing || existing.state==='Declined') {
+          await q('INSERT INTO player_review_history(id,team,player,event,actor,recorded_at) VALUES (?,?,?,?,?,?)',
+            crypto.randomUUID(),teamId,playerId,existing?'Resubmitted':'Submitted',email || user,new Date().toISOString()).run();
+        }
       } else if (path === '/api/team') {
         const name = clean(body.name, 100);
         if (name.length < 2) return fail('Enter a team name.');
@@ -170,6 +177,8 @@ export default {
             AND EXISTS (SELECT 1 FROM teams WHERE id=? AND club_status='Approved')`,
             state==='Approved'?'Accepted':'Declined',teamId,playerId,teamId).run();
           if (!result.meta.changes) return fail('This player is no longer awaiting approval.',409);
+          await q('INSERT INTO player_review_history(id,team,player,event,actor,recorded_at) VALUES (?,?,?,?,?,?)',
+            crypto.randomUUID(),teamId,playerId,state,email || user,new Date().toISOString()).run();
           return reply({ok:true});
         }
         if (body.kind === 'club') {
