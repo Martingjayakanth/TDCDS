@@ -55,7 +55,7 @@ export default {
       if (request.method !== 'POST') return fail('Method not allowed.', 405);
       if (request.headers.get('origin') !== url.origin || !request.headers.get('content-type')?.startsWith('application/json')) return fail('Request origin could not be verified.', 403);
       const raw = await request.text();
-      if (raw.length > 4096) return fail('Request is too large.', 413);
+      if (raw.length > (path==='/api/player' ? 710000 : 4096)) return fail('Request is too large.', 413);
       const body = JSON.parse(raw);
       if (!body || typeof body !== 'object') return fail('Invalid request.');
       if (path === '/api/matches') return await matchApi({...matchContext,body});
@@ -66,12 +66,39 @@ export default {
         const dob = clean(body.dob, 10);
         const date = new Date(dob);
         if (name.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(dob) || !Number.isFinite(+date) || date.toISOString().slice(0,10) !== dob || dob < '1900-01-01' || date > new Date()) return fail('Enter a valid player name and date of birth.');
+        const nic = clean(body.nic,20).toUpperCase();
+        const mobile = clean(body.mobile,25);
+        const address = clean(body.address,300);
+        const batting = clean(body.batting,30);
+        const bowling = clean(body.bowling,30);
+        if (!/^[A-Z0-9]{6,20}$/.test(nic) || !/^\+?[\d ()-]{7,24}$/.test(mobile) || mobile.replace(/\D/g,'').length<7 || !address) {
+          return fail('Enter a valid NIC, mobile number and address.');
+        }
+        if (!["Right-hand bat","Left-hand bat","Not specified"].includes(batting) || !["Does not bowl","Right-arm pace","Left-arm pace","Right-arm off-spin","Right-arm leg-spin","Left-arm orthodox spin","Left-arm wrist spin","Other"].includes(bowling)) {
+          return fail('Choose a batting and bowling style.');
+        }
+        const photo = typeof body.photo==='string' ? body.photo.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/) : null;
+        let bytes;
+        try { if (photo) bytes=atob(photo[2]); } catch { /* Validation below handles invalid encoding. */ }
+        const validPhoto = bytes && bytes.length<=512*1024 && (
+          photo[1]==='jpeg' && bytes.startsWith('\xff\xd8\xff') ||
+          photo[1]==='png' && bytes.startsWith('\x89PNG\r\n\x1a\n') ||
+          photo[1]==='webp' && bytes.startsWith('RIFF') && bytes.slice(8,12)==='WEBP'
+        );
+        if (!validPhoto) return fail('Upload a JPG, PNG or WebP player photo up to 512 KB.');
         const existing = await q(`SELECT p.id FROM members m JOIN players p ON p.id=m.player
           WHERE m.team=? AND lower(p.name)=lower(?) AND p.dob=?`,teamId,name,dob).first();
         const playerId = existing?.id || crypto.randomUUID();
         if (!existing) await q('INSERT INTO players(id,code,name,dob) VALUES (?,?,?,?)',playerId,crypto.randomUUID(),name,dob).run();
         await q(`INSERT INTO members(team,player,state) VALUES (?,?,'Accepted')
           ON CONFLICT(team,player) DO UPDATE SET state='Accepted'`,teamId,playerId).run();
+        await q(`INSERT INTO player_registration_details
+          (team,player,nic,mobile,address,photo,batting,bowling,wicketkeeper,all_rounder)
+          VALUES (?,?,?,?,?,?,?,?,?,?)
+          ON CONFLICT(team,player) DO UPDATE SET nic=excluded.nic,mobile=excluded.mobile,
+          address=excluded.address,photo=excluded.photo,batting=excluded.batting,bowling=excluded.bowling,
+          wicketkeeper=excluded.wicketkeeper,all_rounder=excluded.all_rounder`,
+          teamId,playerId,nic,mobile,address,body.photo,batting,bowling,body.wicketkeeper===true?1:0,body.allRounder===true?1:0).run();
       } else if (path === '/api/team') {
         const name = clean(body.name, 100);
         if (name.length < 2) return fail('Enter a team name.');
