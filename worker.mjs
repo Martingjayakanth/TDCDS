@@ -31,14 +31,13 @@ export default {
         if (['/api/match-centre','/api/matches'].includes(path)) return await matchApi(matchContext);
         if (path === '/api/teams') return reply(await all("SELECT t.name FROM teams t JOIN entries e ON e.team=t.id WHERE e.state='Approved' ORDER BY t.name"));
         if (path !== '/api/portal') return fail('Page not found.', 404);
-        const player = await q('SELECT name,dob,code FROM players WHERE id=?', user).first();
         const teams = await all('SELECT t.*,e.state,e.paid,e.payment FROM teams t LEFT JOIN entries e ON e.team=t.id WHERE t.owner=? ORDER BY t.name', user);
         for (const team of teams) {
           team.members = await all('SELECT p.name,m.state FROM members m JOIN players p ON p.id=m.player WHERE m.team=? ORDER BY p.name', team.id);
         }
         const memberships = await all('SELECT t.id,t.name,m.state FROM members m JOIN teams t ON t.id=m.team WHERE m.player=? ORDER BY t.name', user);
         const entries = admin ? await all('SELECT t.id,t.name,e.state,e.paid,e.payment,e.squad FROM entries e JOIN teams t ON t.id=e.team ORDER BY t.name') : [];
-        return reply({player, teams, memberships, entries, admin});
+        return reply({teams, memberships, entries, admin});
       }
       if (request.method !== 'POST') return fail('Method not allowed.', 405);
       if (request.headers.get('origin') !== url.origin || !request.headers.get('content-type')?.startsWith('application/json')) return fail('Request origin could not be verified.', 403);
@@ -49,11 +48,17 @@ export default {
       if (path === '/api/matches') return await matchApi({...matchContext,body});
       const teamId = clean(body.team, 36);
       if (path === '/api/player') {
+        if (!await q('SELECT id FROM teams WHERE id=? AND owner=?',teamId,user).first()) return fail('You must own this club to register its players.',403);
         const name = clean(body.name, 100);
         const dob = clean(body.dob, 10);
         const date = new Date(dob);
         if (name.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(dob) || !Number.isFinite(+date) || date.toISOString().slice(0,10) !== dob || dob < '1900-01-01' || date > new Date()) return fail('Enter a valid player name and date of birth.');
-        await q('INSERT INTO players VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,dob=excluded.dob', user,crypto.randomUUID(),name,dob).run();
+        const existing = await q(`SELECT p.id FROM members m JOIN players p ON p.id=m.player
+          WHERE m.team=? AND lower(p.name)=lower(?) AND p.dob=?`,teamId,name,dob).first();
+        const playerId = existing?.id || crypto.randomUUID();
+        if (!existing) await q('INSERT INTO players(id,code,name,dob) VALUES (?,?,?,?)',playerId,crypto.randomUUID(),name,dob).run();
+        await q(`INSERT INTO members(team,player,state) VALUES (?,?,'Accepted')
+          ON CONFLICT(team,player) DO UPDATE SET state='Accepted'`,teamId,playerId).run();
       } else if (path === '/api/team') {
         const name = clean(body.name, 100);
         if (name.length < 2) return fail('Enter a team name.');
@@ -85,7 +90,7 @@ export default {
           if (payment.length < 3) return fail('Enter the payment reference supplied by your committee.');
           const squad = await all(`SELECT p.code,p.name,p.dob FROM members m JOIN players p ON p.id=m.player
             WHERE m.team=? AND m.state='Accepted' ORDER BY p.name`,teamId);
-          if (squad.length < 11) return fail('At least 11 players must accept their team invitation before entry.');
+          if (squad.length < 11) return fail('Register at least 11 players before submitting the club entry.');
           const result = await q(`INSERT INTO entries(team,squad,payment) VALUES (?,?,?)
             ON CONFLICT(team) DO UPDATE SET squad=excluded.squad,payment=excluded.payment,state='Pending',paid=0
             WHERE entries.state='Declined'`,teamId,JSON.stringify(squad),payment).run();
