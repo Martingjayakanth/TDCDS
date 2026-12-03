@@ -89,7 +89,8 @@ async function run() {
   assert.match(adminSignIn,/action="\/api\/signin\?next=admin"/);
   assert.doesNotMatch(adminSignIn,/action="\/api\/signup/);
   const clubSignIn=await (await GET(new Request(host+'/portal?mode=signup'))).text();
-  assert.match(clubSignIn,/<h1>Club Sign In<\/h1>/);
+  assert.match(clubSignIn,/<h1>TDCDS ERP<\/h1>/);
+  assert.doesNotMatch(clubSignIn,/<a href="\/admin"/);
   assert.match(clubSignIn,/action="\/api\/signup"/);
   await call('player','newplayer',{name:'New Player',dob:'2000-01-01'},403);
   await call('team','clubowner',{name:'Trinco XI'});
