@@ -11,7 +11,9 @@
     if(!slides.length)return;
     function render(){
       const s=slides[index];
-      img.alt=s.alt||'';img.style.objectFit=s.fit==='contain'?'contain':'cover';img.src=s.src;
+      const landscapePhoto=s.src.startsWith('/home-slides/') && !s.src.endsWith('/season-02-final-medallion.webp');
+      img.dataset.fit=s.fit==='contain' && !landscapePhoto?'contain':'cover';
+      img.alt=s.alt||'';img.style.objectFit=img.dataset.fit;img.src=s.src;
       caption.textContent=s.caption||'';
       for(const [a,url] of [[credit,s.credit],[license,s.license]]){
         a.hidden=!url||!safe(url);if(!a.hidden)a.href=url;
