@@ -1,5 +1,11 @@
 [
   {
+    "src": "/season-05-logo.webp",
+    "alt": "Trinco Premier T20 Cricket League 2027 Season 05 artwork",
+    "caption": "Trinco Premier T20 Cricket League · Season 05",
+    "fit": "contain"
+  },
+  {
     "src": "/home-slides/season-02-final-medallion.webp",
     "alt": "TS40 medallion from the 2024 Season 02 final",
     "caption": "Trinco T20 Cricket League 2024 · Season 02 Final",
@@ -27,12 +33,6 @@
     "src": "/home-slides/season-02-ts40-flag.webp",
     "alt": "Trinco Super Forty Cricket Club flag",
     "caption": "Trinco T20 Cricket League 2024 · TS40 club flag",
-    "fit": "contain"
-  },
-  {
-    "src": "/season-05-logo.webp",
-    "alt": "Trinco Premier T20 Cricket League 2027 Season 05 artwork",
-    "caption": "Trinco Premier T20 Cricket League · Season 05",
     "fit": "contain"
   }
 ]
