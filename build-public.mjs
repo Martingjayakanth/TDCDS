@@ -9,7 +9,7 @@ const sections = {
 };
 function publicPages(home) {
   const staticOnly = markup => markup.replace(/<main id="portal"[\s\S]*?<\/main>/,'').replace(/<script>[\s\S]*?<\/script>/g,'');
-  const hero = home.match(/<section class="coast-hero">[\s\S]*?<\/aside>/)?.[0];
+  const hero = home.match(/<section class="coast-hero">[\s\S]*?<\/aside>[\s\S]*?<\/nav>/)?.[0];
   if(!hero)throw Error('Homepage feature missing');
   const feature=hero.replace('<aside class="season-feature"><div class="wrap">','<aside class="season-feature"><div class="wrap"><div>').replace('</p><a class="button" href="/tournaments.html#season">View Season 05','</p></div><a class="button" href="/tournaments.html#season">View Season 05');
   const index=staticOnly(home.replace(/<main id="public">[\s\S]*?<\/main>/,()=>'<main id="window-home">'+feature+'</main>'));
