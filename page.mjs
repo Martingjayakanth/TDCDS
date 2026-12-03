@@ -496,7 +496,7 @@ function renderAdmin(data) {
     return '<article class="card admin-entry" data-state="'+esc(e.state)+'"><div class="roster-heading"><h3>'+esc(e.name)+'</h3><span class="tag">'+esc(e.state)+'</span></div>'+
       '<p>Payment reference · '+esc(e.payment)+'</p>'+list+form('review','<label class="check"><input name="paid" type="checkbox" '+(e.paid?'checked':'')+'> Payment verified</label>'+select,'Save decision',e.id)+'</article>';
   }).join('');
-  const clubs=data.clubs.map(club=>'<details class="card admin-club" data-club="'+esc(club.id)+'"><summary><strong>'+esc(club.name)+'</strong> · '+esc(club.player_count)+' registered <span class="tag">'+esc(club.club_status)+'</span></summary>'+
+  const clubs=data.clubs.map(club=>'<details class="card admin-club" data-club="'+esc(club.id)+'" data-pending="'+esc(club.pending_count)+'"><summary><strong>'+esc(club.name)+'</strong> · '+esc(club.player_count)+' approved'+(Number(club.pending_count)?' · '+esc(club.pending_count)+' pending':'')+' <span class="tag">'+esc(club.club_status)+'</span></summary>'+
     form('review','<input type="hidden" name="kind" value="club"><label>Club decision<select name="state">'+
       ['Pending','Approved','Declined'].map(state=>'<option'+(state===club.club_status?' selected':'')+'>'+state+'</option>').join('')+
       '</select></label>','Save club decision',club.id)+'<div class="admin-detail-body"></div></details>').join('');
@@ -512,7 +512,7 @@ function renderAdmin(data) {
     '<section id="approvals" data-erp-panel hidden><h2>Tournament approvals</h2>'+
       (review?filters+'<div class="grid">'+review+'</div>':card('No tournament entries have been submitted.'))+'</section>'+
     '<section id="registrations" data-erp-panel hidden><h2>Clubs &amp; players</h2>'+
-      (clubs?'<div class="grid">'+clubs+'</div>':card('No clubs have registered yet.'))+'</section>';
+      (clubs?'<label class="check"><input type="checkbox" id="pending-player-clubs"> Show clubs with pending players only</label><p id="pending-player-count" role="status"></p><div class="grid">'+clubs+'</div>':card('No clubs have registered yet.'))+'</section>';
   showErpPanel();
   const status=workspace.querySelector('#entry-status');
   if(status) {
@@ -528,6 +528,15 @@ function renderAdmin(data) {
     status.addEventListener('change',filter);
     filter();
   }
+  const pendingFilter=workspace.querySelector('#pending-player-clubs');
+  if(pendingFilter) pendingFilter.addEventListener('change',()=>{
+    let shown=0;
+    for(const club of workspace.querySelectorAll('.admin-club')) {
+      club.hidden=pendingFilter.checked && Number(club.dataset.pending)===0;
+      if(!club.hidden) shown++;
+    }
+    workspace.querySelector('#pending-player-count').textContent=shown ? shown+(shown===1?' club':' clubs') : 'No clubs have pending player reviews.';
+  });
   for(const club of workspace.querySelectorAll('.admin-club')) {
     const query=new URLSearchParams({club:club.dataset.club});
     lazyAdminDetails(club,async content=>{
