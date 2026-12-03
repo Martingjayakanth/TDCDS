@@ -3,7 +3,7 @@ import { startMatchUi } from './match-ui.mjs';
 export function page(signedIn, authUi = {}) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Trincomalee District Cricket Development Society | Trinco Premier T20</title><meta name="description" content="The Trinco Premier T20 Cricket League 2027. Register as a player, enter your team, and follow Season 05.">
+<title>Trincomalee District Cricket Development Society | Trinco Premier T20</title><meta name="description" content="The Trinco Premier T20 Cricket League 2027. Register your club and players, and follow Season 05.">
 <style>
 .site-links a{white-space:nowrap}.society,.site-links{scroll-margin-top:1rem}#clubs+section{padding-top:0}
 
@@ -290,14 +290,14 @@ summary:focus-visible{outline:3px solid #bd8224;outline-offset:3px}
     </div>
   </details>
   <article class="card"><h3>Over-40 Tournament</h3><p>Dates and entry details will appear here once confirmed.</p></article>
-</section><section class="wrap" id="season"><div class="meta">Featured tournament</div><h2>Trinco Premier T20 Cricket League 2027 · Season 05</h2><p>27 February–4 April 2027 · Organized by TDCDS &amp; TS40</p><img class="season-logo" src="/season-05-logo.webp" alt="Trinco Premier Cricket League 2027, Season 05, by TDCDS and TS40" width="1600" height="901"><div class="grid"><article class="card"><h3>Player registration</h3><p>Create a player profile and share your player code with your team manager. Accept the invitation in the portal.</p><a href="/portal">Open player registration</a></article><article class="card"><h3>Tournament entry</h3><p>Create your team, invite players and submit the Season 05 entry with your payment reference for committee review.</p><a href="/portal">Enter your team</a></article><article class="card"><h3>Over-40 playing rule</h3><p>Each playing XI must include at least four players over 40. At least two of those players must bat or bowl.</p></article></div></section>
+</section><section class="wrap" id="season"><div class="meta">Featured tournament</div><h2>Trinco Premier T20 Cricket League 2027 · Season 05</h2><p>27 February–4 April 2027 · Organized by TDCDS &amp; TS40</p><img class="season-logo" src="/season-05-logo.webp" alt="Trinco Premier Cricket League 2027, Season 05, by TDCDS and TS40" width="1600" height="901"><div class="grid"><article class="card"><h3>Player registration</h3><p>Club owners register players through the club portal. Contact your club owner to join a squad.</p></article><article class="card"><h3>Tournament entry</h3><p>Register your club and players, then submit the Season 05 entry with your payment reference for committee review.</p><a href="/portal">Enter your team</a></article><article class="card"><h3>Over-40 playing rule</h3><p>Each playing XI must include at least four players over 40. At least two of those players must bat or bowl.</p></article></div></section>
 <section class="match" id="match-centre"><div class="wrap"><h2>Match Centre</h2><div class="tabs" aria-label="Match Centre views"><button type="button" aria-pressed="true" data-tab="Fixtures">Fixtures</button><button type="button" aria-pressed="false" data-tab="Live">Live &amp; provisional</button><button type="button" aria-pressed="false" data-tab="Results">Results</button><button type="button" aria-pressed="false" data-tab="Standings">Standings</button></div><div class="tabs-content" id="match-panel" aria-live="polite">Loading matches.</div></div></section>
 <section class="wrap" id="players"><h2>Players</h2><p>Browse approved Season 05 squads or view player rankings from official scorecards.</p><p><a href="#rankings">View player rankings</a></p><label class="player-search">Search by player or team<input id="player-filter" type="search" disabled></label><p id="player-count" aria-live="polite">Loading players.</p><div class="grid" id="player-list"></div></section><section class="wrap" id="playoffs"><h2>Season 05 Playoffs</h2><div class="grid" id="playoff-fixtures" aria-live="polite"><p>Loading playoff fixtures.</p></div></section><section class="wrap" id="rankings"><h2>Season 05 leaderboards</h2><div class="grid" id="season-leaders" aria-live="polite"><p>Loading player statistics.</p></div></section><section class="wrap" id="clubs"><h2>Registered Clubs</h2><p>The TDCDS club directory will appear here once club records are confirmed.</p><p><a href="#teams">View confirmed Season 05 teams</a></p></section><section class="wrap" id="teams"><h2>Confirmed teams</h2><div class="card" id="team-list" aria-live="polite">Loading teams.</div></section>
-<section class="wrap" id="opportunities"><h2>Opportunities</h2><div class="grid"><article class="card"><h3>Players</h3><p>Create a profile and share your player code with your team manager.</p><a href="/portal">Open player registration</a></article><article class="card"><h3>Teams and clubs</h3><p>Enter an eligible team for Season 05 through the tournament portal.</p><a href="/portal">Open tournament entry</a></article></div></section><section class="wrap" id="contact"><h2>Contact Us</h2><div class="card"><h3>Trincomalee District Cricket Development Society</h3><p>Trincomalee, Eastern Province, Sri Lanka</p><p>Official enquiry details will be published here once confirmed.</p><a href="/portal">Open the registration portal</a></div></section></main>
+<section class="wrap" id="opportunities"><h2>Opportunities</h2><div class="grid"><article class="card"><h3>Players</h3><p>Contact your club owner to be registered for the tournament.</p></article><article class="card"><h3>Teams and clubs</h3><p>Enter an eligible team for Season 05 through the tournament portal.</p><a href="/portal">Open tournament entry</a></article></div></section><section class="wrap" id="contact"><h2>Contact Us</h2><div class="card"><h3>Trincomalee District Cricket Development Society</h3><p>Trincomalee, Eastern Province, Sri Lanka</p><p>Official enquiry details will be published here once confirmed.</p><a href="/portal">Open the registration portal</a></div></section></main>
 <main id="portal" class="wrap portal" hidden>
 <div class="inline"><span class="tag">TRINCO PREMIER T20 CRICKET  ·  SEASON 05</span>${signedIn?(authUi.signOut || '<a href="/signout-with-chatgpt?return_to=%2F">Sign out</a>'):''}</div>
 <h1>TDCDS Portal</h1>
-${signedIn?'<p>Manage your player profile, teams, and tournament entries from one account.</p><p id="notice" class="notice" role="status"></p><div id="workspace">Loading your portal.</div>':(authUi.signIn || '<div class="card"><h2>Sign in to register</h2><p>Use your ChatGPT account to register as a player, manage a team, or submit a tournament entry.</p><a class="button" target="_top" href="/signin-with-chatgpt?return_to=%2Fportal">Sign in with ChatGPT</a></div>')}
+${signedIn?'<p>Register your club and players, then submit your tournament entry for committee review.</p><p id="notice" class="notice" role="status"></p><div id="workspace">Loading your portal.</div>':(authUi.signIn || '<div class="card"><h2>Sign in to register</h2><p>Use your ChatGPT account to register as a player, manage a team, or submit a tournament entry.</p><a class="button" target="_top" href="/signin-with-chatgpt?return_to=%2Fportal">Sign in with ChatGPT</a></div>')}
 ${signedIn?'<section id="match-workspace"><h2>Tournament matches</h2><p class="notice" id="match-notice" role="status"></p><div id="match-recovery" class="inline" hidden><button type="button" data-retry>Retry pending update</button><button type="button" class="muted" data-discard>Discard and reload</button></div><div id="match-controls"></div><label>Fixture<select id="match-select"><option>Loading fixtures.</option></select></label><div id="match-detail"></div></section>':''}
 </main>
 <footer class="footer"><div class="wrap"><strong>Trincomalee District Cricket Development Society</strong><span>Trinco Premier T20 Cricket League  ·  TDCDS &amp; TS40</span></div></footer>
@@ -322,17 +322,14 @@ const form = (action, body, button, team='') => '<form data-action="'+action+'" 
 const section = (title, body) => '<section><h2>'+title+'</h2>'+body+'</section>';
 const card = body => '<div class="card">'+body+'</div>';
 function render(data) {
-  const p = data.player || {};
   const today = new Date().toISOString().slice(0,10);
-  const profile = form('player',field('Player name','name','text',p.name)+field('Date of birth','dob','date',p.dob).replace(' type="date"',' type="date" max="'+today+'"'),'Save player profile');
-  const code = p.code ? '<p>Your player code  ·  <code>'+esc(p.code)+'</code></p><button type="button" class="muted" id="copy-code">Copy player code</button>' : '<p>Your player code appears after you save your profile. Your date of birth is visible to authorized committee reviewers when included in a submitted squad.</p>';
   const invites = data.memberships.map(m=>card('<strong>'+esc(m.name)+'</strong><p>'+esc(m.state)+'</p>'+(m.state==='Invited'?form('accept','','Accept invitation',m.id):''))).join('');
   const teams = data.teams.map(t=>{
-    const roster = t.members.length ? '<ul class="list">'+t.members.map(m=>'<li>'+esc(m.name)+'  ·  '+esc(m.state)+'</li>').join('')+'</ul>' : '<p>No players invited yet.</p>';
+    const roster = t.members.length ? '<ul class="list">'+t.members.map(m=>'<li>'+esc(m.name)+'  ·  '+esc(m.state)+'</li>').join('')+'</ul>' : '<p>No players registered yet.</p>';
     const status = t.state ? '<p><strong>Entry '+esc(t.state)+'</strong>  ·  Payment '+(t.paid?'verified':'awaiting verification')+'</p><p>Entry reference  ·  <code>'+esc(t.id)+'</code></p>' : '';
     const enter = !t.state || t.state==='Declined' ? form('enter',field('Payment reference','payment','text',t.payment),'Submit Season 05 entry',t.id) : '';
-    const invite = form('invite',field('Player code','player','text','',36),'Invite player',t.id);
-    return card('<h3>'+esc(t.name)+'</h3>'+roster+invite+'<hr>'+status+enter);
+    const register = form('player',field('Player name','name')+field('Date of birth','dob','date').replace(' type="date"',' type="date" max="'+today+'"'),'Register player',t.id);
+    return card('<h3>'+esc(t.name)+'</h3>' +roster+register+'<hr>'+status+enter);
   }).join('');
   const review = data.entries.map(e=>{
     const roster=JSON.parse(e.squad);
@@ -340,15 +337,13 @@ function render(data) {
     const select='<label>Entry decision<select name="state">'+['Pending','Approved','Declined'].map(s=>'<option'+(s===e.state?' selected':'')+'>'+s+'</option>').join('')+'</select></label>';
     return card('<h3>'+esc(e.name)+'</h3><p>Payment reference  ·  '+esc(e.payment)+'</p>'+list+form('review','<label class="check"><input name="paid" type="checkbox" '+(e.paid?'checked':'')+'> Payment verified</label>'+select,'Save decision',e.id));
   }).join('');
-  document.querySelector('#workspace').innerHTML='<div class="grid">'+section('Player registration',card(profile+code))+section('Team invitations',invites||card('You have no team invitations.'))+'</div>'+section('Team & tournament registration',card(form('team',field('Team name','name'),'Create team'))+'<p>Season 05 entry requires at least 11 accepted players and the LKR 30,000 payment reference. Contact the committee for payment instructions.</p><div class="grid">'+teams+'</div>')+(data.admin?section('Committee review',review||card('No tournament entries awaiting review.')):'');
-  const copy = document.querySelector('#copy-code');
-  if(copy) copy.onclick=async()=>{try{await navigator.clipboard.writeText(p.code);copy.textContent='Code copied';}catch{copy.textContent='Select the code above to copy it';}};
+  document.querySelector('#workspace').innerHTML=section('Club registration',card(form('team',field('Club name','name'),'Register club'))+'<p>Season 05 entry requires at least 11 registered players and the LKR 30,000 payment reference. Contact the committee for payment instructions.</p><div class="grid">'+teams+'</div>')+(invites?section('Existing team invitations',invites):'')+(data.admin?section('Committee review',review||card('No tournament entries awaiting review.')):'');
 }
 if (portal && signedIn) {
   const workspace=document.querySelector('#workspace');
   const notice=document.querySelector('#notice');
   api('portal').then(render).catch(error=>workspace.textContent=error.message);
-  const success={player:'Player profile saved.',team:'Team created.',invite:'Roster updated.',accept:'Invitation accepted.',enter:'Tournament entry submitted for committee review.',review:'Decision saved.'};
+  const success={player:'Player registered.',team:'Club registered.',invite:'Roster updated.',accept:'Invitation accepted.',enter:'Tournament entry submitted for committee review.',review:'Decision saved.'};
   workspace.addEventListener('submit',async event=>{
     const f=event.target;
     if(!f.matches('form[data-action]')) return;
