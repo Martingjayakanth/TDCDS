@@ -83,9 +83,14 @@ export default {
           }
           if (club) {
             if (!await q('SELECT id FROM teams WHERE id=?',club).first()) return fail('Club was not found.',404);
-            const players = await all(`SELECT p.id,p.name,m.state FROM members m
-              JOIN players p ON p.id=m.player WHERE m.team=? ORDER BY p.name`,club);
-            return reply({players});
+            const rules = JSON.parse((await q('SELECT settings FROM season_rules WHERE id=1').first())?.settings || 'null');
+            const players = await all(`SELECT p.id,p.name,p.dob,m.state,d.wicketkeeper,d.all_rounder
+              FROM members m JOIN players p ON p.id=m.player
+              LEFT JOIN player_registration_details d ON d.team=m.team AND d.player=m.player
+              WHERE m.team=? ORDER BY p.name`,club);
+            return reply({cutoff:rules?.cutoff || null,players:players.map(({dob,...player})=>({
+              ...player,over40:rules?.cutoffBirth ? dob<rules.cutoffBirth : null
+            }))});
           }
           const clubs = await all(`SELECT t.id,t.name,t.club_status,COUNT(CASE WHEN m.state='Accepted' THEN 1 END) AS player_count,
             COUNT(CASE WHEN m.state='Pending' THEN 1 END) AS pending_count
