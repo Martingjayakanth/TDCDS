@@ -86,6 +86,8 @@ async function run() {
   await call('review','manager1',{team:'Home',state:'Declined'},403);
   const adminSignIn=await (await GET(new Request(host+'/admin?mode=signup'))).text();
   assert.match(adminSignIn,/<h1>TDCDS ERP Login<\/h1>/);
+  assert.match(adminSignIn,/<img class="crest erp-crest"/);
+  assert.doesNotMatch(adminSignIn.split('<script>')[0],/TRINCO PREMIER T20 CRICKET/);
   assert.match(adminSignIn,/action="\/api\/signin\?next=admin"/);
   assert.doesNotMatch(adminSignIn.split('<script>')[0],/<nav\b|href="\/portal|id="public"/);
   assert.doesNotMatch(adminSignIn,/action="\/api\/signup/);

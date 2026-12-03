@@ -32,6 +32,7 @@ function authPage(mode, outcome, clubRegistration, adminLogin, status=200) {
   const signingUp = !adminLogin && mode==='signup';
   const label=signingUp?'Create a club account':'Sign in';
   const messages=new Map([
+    ['club-access','This account cannot use Club Login.'],
     ['denied','Use an authorized TDCDS admin account to sign in here.'],
     ['check','Check your email for a confirmation link, then return here to sign in.'],
     ['error','Sign-in could not be completed. Check your details or verify your email.'],
@@ -72,6 +73,7 @@ async function handleRequest(request) {
     const adminCookiePrefix='tdcds-erp-';
     const afterAuth=adminLogin?'/admin':clubRegistration?'/clubs.html':route==='callback'?'/':'/portal';
     const authNotice=notice=>(adminLogin?'/admin':'/portal')+'?notice='+notice+(clubRegistration?'&next=clubs':'');
+    const clubLoginBlocked = email=>isAdminEmail(email,process.env.TDCDS_CLUB_LOGIN_BLOCKED_EMAILS);
     const canAdmin = user => Boolean(user?.email_confirmed_at && isAdminEmail(user.email,process.env.TDCDS_ADMIN_EMAILS));
     const origin=process.env.TDCDS_PUBLIC_ORIGIN || inbound.origin;
     if (route==='home' && request.method==='GET') return html(page(false));
@@ -90,15 +92,16 @@ async function handleRequest(request) {
     if (route==='home' && request.method==='GET') return html(page(false));
     if (route==='callback' && request.method==='GET') {
       const code=inbound.searchParams.get('code');
-      const {error}=auth && code ? await auth.exchangeCodeForSession(code) : {error:true};
+      const {data,error}=auth && code ? await auth.exchangeCodeForSession(code) : {error:true};
+      if(!error && clubLoginBlocked(data.user?.email)) return redirect(authNotice('club-access'));
       cookies.push('tdcds_registration=; Path=/api/callback; Max-Age=0; HttpOnly; SameSite=Lax');
       return finish(redirect(error?authNotice('error'):afterAuth),cookies);
     }
     if (['signin','signup','signout'].includes(route)) {
       if(request.method!=='POST') return apiError('Method not allowed.',405);
       if(request.headers.get('origin')!==origin) return apiError('Request origin could not be verified.',403);
-      if(!auth) return redirect(authNotice('unavailable'));
       if(route==='signout') {
+        if(!auth) return redirect(authNotice('unavailable'));
         await auth.signOut({scope:'local'});
         return finish(redirect(inbound.searchParams.get('next')==='admin'?'/admin':'/'),cookies);
       }
@@ -106,6 +109,8 @@ async function handleRequest(request) {
       if(length>2048) return apiError('Request is too large.',413);
       const fields=new URLSearchParams(await request.text());
       const email=fields.get('email') || '', password=fields.get('password') || '';
+      if(!adminSession && clubLoginBlocked(email)) return redirect(authNotice('club-access'));
+      if(!auth) return redirect(authNotice('unavailable'));
       if(email.length>254 || password.length<8 || password.length>128) return redirect(authNotice('error'));
       const result=route==='signup' ? await auth.signUp({email,password,options:{emailRedirectTo:origin+'/api/callback'}})
         : await auth.signInWithPassword({email,password});
@@ -123,6 +128,10 @@ async function handleRequest(request) {
     if(isPortal && request.method!=='GET') return apiError('Method not allowed.',405);
     if(!isPortal && !(request.method==='GET'?readOnlyActions:request.method==='POST'?writeActions:new Set()).has(route)) return apiError('Page not found.',404);
     const user = !isPublic && auth && authOptions.cookies.getAll().length ? (await auth.getUser()).data.user : null;
+    if (!adminSession && user && clubLoginBlocked(user.email)) {
+      await auth.signOut({scope:'local'});
+      return finish(isPortal ? redirect(authNotice('club-access')) : apiError('This account cannot use Club Login.',403),cookies);
+    }
     if (isPortal) {
       if(!user || adminLogin && !canAdmin(user)) {
         return finish(authPage(inbound.searchParams.get('mode'),user?'denied':inbound.searchParams.get('notice'),clubRegistration,adminLogin,user?403:200),cookies);
