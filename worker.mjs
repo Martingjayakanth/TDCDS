@@ -47,7 +47,7 @@ export default {
       if (request.method === 'GET') {
         if (['/api/match-centre','/api/matches'].includes(path)) return await matchApi(matchContext);
         if (path === '/api/teams') return reply(await all("SELECT t.name FROM teams t JOIN entries e ON e.team=t.id WHERE e.state='Approved' ORDER BY t.name"));
-        if (path === '/api/clubs') return reply(await all('SELECT name FROM teams ORDER BY name'));
+        if (path === '/api/clubs') return reply(await all("SELECT name FROM teams WHERE club_status='Approved' ORDER BY name"));
         if (path === '/api/players') {
           if (url.searchParams.has('photo')) {
             const player = clean(url.searchParams.get('photo'),36);
@@ -87,8 +87,8 @@ export default {
               JOIN players p ON p.id=m.player WHERE m.team=? ORDER BY p.name`,club);
             return reply({players});
           }
-          const clubs = await all(`SELECT t.id,t.name,COUNT(CASE WHEN m.state='Accepted' THEN 1 END) AS player_count
-            FROM teams t LEFT JOIN members m ON m.team=t.id GROUP BY t.id,t.name ORDER BY t.name`);
+          const clubs = await all(`SELECT t.id,t.name,t.club_status,COUNT(CASE WHEN m.state='Accepted' THEN 1 END) AS player_count
+            FROM teams t LEFT JOIN members m ON m.team=t.id GROUP BY t.id,t.name,t.club_status ORDER BY t.name`);
           const entries = await all('SELECT t.id,t.name,e.state,e.paid,e.payment,e.squad FROM entries e JOIN teams t ON t.id=e.team ORDER BY t.name');
           return reply({clubs,entries});
         }
@@ -109,7 +109,9 @@ export default {
       if (path === '/api/matches') return await matchApi({...matchContext,body});
       const teamId = clean(body.team, 36);
       if (path === '/api/player') {
-        if (!await q('SELECT id FROM teams WHERE id=? AND owner=?',teamId,user).first()) return fail('You must own this club to register its players.',403);
+        const club = await q('SELECT club_status FROM teams WHERE id=? AND owner=?',teamId,user).first();
+        if (!club) return fail('You must own this club to register its players.',403);
+        if (club.club_status !== 'Approved') return fail('The committee must approve your club before you can register players.',403);
         const name = clean(body.name, 100);
         const dob = clean(body.dob, 10);
         const date = new Date(dob);
@@ -142,7 +144,7 @@ export default {
       } else if (path === '/api/team') {
         const name = clean(body.name, 100);
         if (name.length < 2) return fail('Enter a team name.');
-        const result = await q('INSERT INTO teams VALUES (?,?,?) ON CONFLICT DO NOTHING', crypto.randomUUID(),user,name).run();
+        const result = await q("INSERT INTO teams (id,owner,name,club_status) VALUES (?,?,?,'Pending') ON CONFLICT DO NOTHING", crypto.randomUUID(),user,name).run();
         if (!result.meta.changes) return fail('That team name is already registered.',409);
       } else if (path === '/api/accept') {
         const result = await q("UPDATE members SET state='Accepted' WHERE team=? AND player=? AND state='Invited'",teamId,user).run();
@@ -150,6 +152,15 @@ export default {
       } else if (path === '/api/review') {
         if (!admin) return fail('Committee access is required.',403);
         const state = body.state;
+        if (body.kind === 'club') {
+          if (!['Pending','Approved','Declined'].includes(state)) return fail('Choose a valid club decision.');
+          const result = await q(`UPDATE teams SET club_status=? WHERE id=? AND
+            (?='Approved' OR club_status!='Approved' OR
+            (NOT EXISTS (SELECT 1 FROM members WHERE team=?) AND NOT EXISTS (SELECT 1 FROM entries WHERE team=?)))`,
+            state,teamId,state,teamId,teamId).run();
+          if (!result.meta.changes) return fail('This club is unavailable or already has players or tournament entries.',409);
+          return reply({ok:true});
+        }
         const paid = body.paid === true ? 1 : 0;
         if (!['Pending','Approved','Declined'].includes(state)) return fail('Choose a valid decision.');
         if (state === 'Approved' && !paid) return fail('Verify the payment before approving the entry.');
@@ -159,7 +170,9 @@ export default {
         if (!result.meta.changes) return fail('The entry is unavailable, has a fixture, or all 16 places have been approved.',409);
         if (state !== 'Approved') await q("DELETE FROM team_groups WHERE team=? AND EXISTS (SELECT 1 FROM entries WHERE team=? AND state!='Approved')",teamId,teamId).run();
       } else if (['/api/invite','/api/enter'].includes(path)) {
-        if (!await q('SELECT id FROM teams WHERE id=? AND owner=?',teamId,user).first()) return fail('You must manage this team.',403);
+        const club = await q('SELECT club_status FROM teams WHERE id=? AND owner=?',teamId,user).first();
+        if (!club) return fail('You must manage this team.',403);
+        if (club.club_status !== 'Approved') return fail('The committee must approve your club before you can manage its tournament entry.',403);
         if (path === '/api/invite') {
           const code = clean(body.player, 36);
           const player = await q('SELECT id FROM players WHERE code=?',code).first();
