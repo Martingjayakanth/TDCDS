@@ -457,6 +457,14 @@ const field = (label, name, type='text', value='', max=100) => '<label>'+label+'
 const form = (action, body, button, team='') => '<form data-action="'+action+'" data-team="'+esc(team)+'">'+body+'<div><button type="submit">'+button+'</button></div></form>';
 const section = (title, body) => '<section><h2>'+title+'</h2>'+body+'</section>';
 const card = body => '<div class="card">'+body+'</div>';
+function rosterCsv(rows) {
+  const cell=value=>{
+    const raw=String(value ?? '');
+    const safe=/^\\s*[=+@-]|^[\\t\\r\\n]/.test(raw) ? "'"+raw : raw;
+    return '"'+safe.replaceAll('"','""')+'"';
+  };
+  return rows.map(row=>row.map(cell).join(',')).join('\\r\\n');
+}
 function lazyAdminDetails(details, load) {
   details.addEventListener('toggle', async ()=>{
     if(!details.open || details.dataset.loaded) return;
@@ -567,10 +575,35 @@ function renderAdmin(data) {
             if(!row.hidden) shown++;
           }
           count.textContent=shown ? shown+(shown===1?' matching player':' matching players') : 'No players match these filters.';
+          download.disabled=!shown;
         };
+        const download=document.createElement('button');
+        download.type='button';
+        download.className='muted';
+        download.textContent='Download filtered roster (CSV)';
+        download.addEventListener('click',()=>{
+          const yesNo=value=>value==null?'Not recorded':value?'Yes':'No';
+          const clubName=club.querySelector('summary strong').textContent;
+          const rosterRows=rows.filter(row=>!row.hidden).map(row=>{
+            const player=players.get(row.dataset.player);
+            return [clubName,player.name,player.state==='Accepted'?'Approved':player.state,
+              yesNo(player.wicketkeeper),yesNo(player.all_rounder),roster.cutoff || '',
+              player.over40==null?'Not configured':yesNo(player.over40)];
+          });
+          if(!rosterRows.length) return;
+          const headers=['Club','Player','Approval status','Wicketkeeper','All-rounder','Eligibility date','Over 40'];
+          const url=URL.createObjectURL(new Blob(['\\uFEFF',rosterCsv([headers,...rosterRows])],{type:'text/csv;charset=utf-8'}));
+          const link=document.createElement('a');
+          link.href=url;
+          link.download=(clubName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'club')+'-roster.csv';
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(()=>URL.revokeObjectURL(url),1000);
+        });
         controls.addEventListener('input',filter);
         controls.addEventListener('change',filter);
-        content.prepend(controls,count);
+        content.prepend(controls,count,download);
         filter();
       }
       for(const detail of content.querySelectorAll('.admin-player')){
