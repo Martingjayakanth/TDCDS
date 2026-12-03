@@ -49,7 +49,21 @@ async function run() {
   for (const signedIn of [true,false]) new Script(page(signedIn).split('<script>')[1].split('</script>')[0]);
   const {readFileSync}=await import('node:fs');
   const schema=['0000_portal','0001_matches'].map(name=>readFileSync('drizzle/'+name+'.sql','utf8')).join('\n');
-  const statements=[schema];
+  const statements=[schema,`CREATE TABLE player_registration_details (
+  team TEXT NOT NULL,
+  player TEXT NOT NULL,
+  nic TEXT NOT NULL,
+  mobile TEXT NOT NULL,
+  address TEXT NOT NULL,
+  photo TEXT NOT NULL,
+  batting TEXT NOT NULL,
+  bowling TEXT NOT NULL,
+  wicketkeeper INTEGER NOT NULL CHECK (wicketkeeper IN (0,1)),
+  all_rounder INTEGER NOT NULL CHECK (all_rounder IN (0,1)),
+  PRIMARY KEY (team, player),
+  FOREIGN KEY (team, player) REFERENCES members(team, player)
+);
+`];
   const squads={};
   for(const [name,owner,legacy] of [['Home','manager1',true],['Away','manager2',false]]) {
     statements.push("INSERT INTO teams VALUES('"+name+"','"+owner+"','"+name+" XI');");
@@ -80,10 +94,14 @@ async function run() {
   await call('player','newplayer',{name:'New Player',dob:'2000-01-01'},403);
   await call('team','clubowner',{name:'Trinco XI'});
   const club=(await call('portal','clubowner')).teams[0];
-  const registration={team:club.id,name:'New Player',dob:'2000-01-01'};
+  const registration={team:club.id,name:'New Player',dob:'2000-01-01',nic:'TEST123456',mobile:'0700000000',address:'Test address',
+    photo:'data:image/png;base64,iVBORw0KGgo=',batting:'Right-hand bat',bowling:'Does not bowl',wicketkeeper:true,allRounder:true};
   await call('player','newplayer',registration,403);
   await call('player','admin',registration,403);
+  await call('player','clubowner',{...registration,photo:'data:image/svg+xml;base64,PHN2Zz4='},400);
   await call('player','clubowner',registration);
+  assert.deepEqual(sql('first','SELECT nic,wicketkeeper,all_rounder FROM player_registration_details WHERE team=?',[club.id]),
+    {nic:'TEST123456',wicketkeeper:1,all_rounder:1});
   await call('player','clubowner',registration);
   assert.ok((await call('clubs')).some(club=>club.name==='Trinco XI'));
   assert.ok(!(await call('teams')).some(team=>team.name==='Trinco XI'));
