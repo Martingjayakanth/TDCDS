@@ -128,12 +128,13 @@ export default {
           return fail('Choose a batting and bowling style.');
         }
         if (!decodePlayerPhoto(body.photo)) return fail('Upload a JPG, PNG or WebP player photo up to 512 KB.');
-        const existing = await q(`SELECT p.id FROM members m JOIN players p ON p.id=m.player
+        const existing = await q(`SELECT p.id,m.state FROM members m JOIN players p ON p.id=m.player
           WHERE m.team=? AND lower(p.name)=lower(?) AND p.dob=?`,teamId,name,dob).first();
+        if (existing?.state === 'Accepted') return reply({ok:true});
         const playerId = existing?.id || crypto.randomUUID();
         if (!existing) await q('INSERT INTO players(id,code,name,dob) VALUES (?,?,?,?)',playerId,crypto.randomUUID(),name,dob).run();
-        await q(`INSERT INTO members(team,player,state) VALUES (?,?,'Accepted')
-          ON CONFLICT(team,player) DO UPDATE SET state='Accepted'`,teamId,playerId).run();
+        await q(`INSERT INTO members(team,player,state) VALUES (?,?,'Pending')
+          ON CONFLICT(team,player) DO UPDATE SET state='Pending'`,teamId,playerId).run();
         await q(`INSERT INTO player_registration_details
           (team,player,nic,mobile,address,photo,batting,bowling,wicketkeeper,all_rounder)
           VALUES (?,?,?,?,?,?,?,?,?,?)
@@ -147,11 +148,20 @@ export default {
         const result = await q("INSERT INTO teams (id,owner,name,club_status) VALUES (?,?,?,'Pending') ON CONFLICT DO NOTHING", crypto.randomUUID(),user,name).run();
         if (!result.meta.changes) return fail('That team name is already registered.',409);
       } else if (path === '/api/accept') {
-        const result = await q("UPDATE members SET state='Accepted' WHERE team=? AND player=? AND state='Invited'",teamId,user).run();
+        const result = await q("UPDATE members SET state='Pending' WHERE team=? AND player=? AND state='Invited'",teamId,user).run();
         if (!result.meta.changes) return fail('There is no pending invitation for your account.',404);
       } else if (path === '/api/review') {
         if (!admin) return fail('Committee access is required.',403);
         const state = body.state;
+        if (body.kind === 'player') {
+          const playerId = clean(body.player,36);
+          if (!['Approved','Declined'].includes(state)) return fail('Choose a valid player decision.');
+          const result = await q(`UPDATE members SET state=? WHERE team=? AND player=? AND state='Pending'
+            AND EXISTS (SELECT 1 FROM teams WHERE id=? AND club_status='Approved')`,
+            state==='Approved'?'Accepted':'Declined',teamId,playerId,teamId).run();
+          if (!result.meta.changes) return fail('This player is no longer awaiting approval.',409);
+          return reply({ok:true});
+        }
         if (body.kind === 'club') {
           if (!['Pending','Approved','Declined'].includes(state)) return fail('Choose a valid club decision.');
           const result = await q(`UPDATE teams SET club_status=? WHERE id=? AND
@@ -177,7 +187,7 @@ export default {
           const code = clean(body.player, 36);
           const player = await q('SELECT id FROM players WHERE code=?',code).first();
           if (!player) return fail('Player code was not found.');
-          await q('INSERT INTO members VALUES (?,?,?) ON CONFLICT DO NOTHING',teamId,player.id,player.id===user?'Accepted':'Invited').run();
+          await q('INSERT INTO members VALUES (?,?,?) ON CONFLICT DO NOTHING',teamId,player.id,player.id===user?'Pending':'Invited').run();
         } else {
           const payment = clean(body.payment,100);
           if (payment.length < 3) return fail('Enter the payment reference supplied by your committee.');
