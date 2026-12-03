@@ -49,7 +49,16 @@ async function run() {
   for (const signedIn of [true,false]) new Script(page(signedIn).split('<script>')[1].split('</script>')[0]);
   const {readFileSync}=await import('node:fs');
   const schema=['0000_portal','0001_matches'].map(name=>readFileSync('drizzle/'+name+'.sql','utf8')).join('\n');
-  const statements=[schema,"ALTER TABLE teams ADD COLUMN club_status TEXT NOT NULL DEFAULT 'Approved';",`CREATE TABLE player_registration_details (
+  const statements=[schema,`CREATE TABLE player_review_history (
+  id TEXT PRIMARY KEY,
+  team TEXT NOT NULL,
+  player TEXT NOT NULL,
+  event TEXT NOT NULL CHECK (event IN ('Submitted','Resubmitted','Approved','Declined')),
+  actor TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  FOREIGN KEY (team, player) REFERENCES members(team, player)
+);
+`,"ALTER TABLE teams ADD COLUMN club_status TEXT NOT NULL DEFAULT 'Approved';",`CREATE TABLE player_registration_details (
   team TEXT NOT NULL,
   player TEXT NOT NULL,
   nic TEXT NOT NULL,
@@ -137,7 +146,10 @@ async function run() {
   assert.equal('nic' in registered,false);
   const detailQuery=rosterQuery+'&player='+registered.id;
   await call(detailQuery,'clubowner',undefined,403);
-  assert.equal((await call(detailQuery,'admin')).nic,'TEST123456');
+  const registrationDetails=await call(detailQuery,'admin');
+  assert.equal(registrationDetails.nic,'TEST123456');
+  assert.deepEqual(registrationDetails.history.map(record=>record.event),['Approved','Resubmitted','Declined','Submitted']);
+  assert.equal(registrationDetails.history[0].actor,'admin@example.test');
   assert.ok((await call('clubs')).some(club=>club.name==='Trinco XI'));
   assert.ok(!(await call('teams')).some(team=>team.name==='Trinco XI'));
   const photoUrl='/api/players?photo='+registered.id+'&club='+club.id;
