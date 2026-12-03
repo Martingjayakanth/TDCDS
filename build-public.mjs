@@ -2,7 +2,6 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {page} from './page.mjs';
 const sections = {
   'about.html': ['About TDCDS',['about','committee','vision','mission','why']],
-  'tournaments.html': ['Tournaments',['tournaments','season']],
   'clubs.html': ['Registered Clubs',['clubs']],
   'opportunities.html': ['Opportunities',['opportunities']],
   'contact.html': ['Contact Us',['contact']]
@@ -23,7 +22,7 @@ function publicPages(home) {
   const staticOnly = markup => withoutPortal(markup).replace(/<script>[\s\S]*?<\/script>/g,'');
   const hero = home.match(/<section class="coast-hero">[\s\S]*?<\/aside>[\s\S]*?<\/nav>/)?.[0];
   if(!hero)throw Error('Homepage feature missing');
-  const feature=hero.replace('<aside class="season-feature"><div class="wrap">','<aside class="season-feature"><div class="wrap"><div>').replace('</p><a class="button" href="/tournaments.html#season">View Season 05','</p></div><a class="button" href="/tournaments.html#season">View Season 05');
+  const feature=hero.replace('<aside class="season-feature"><div class="wrap">','<aside class="season-feature"><div class="wrap"><div>').replace('</p><a class="button" href="/tournament-2027.html">View Season 05','</p></div><a class="button" href="/tournament-2027.html">View Season 05');
   const index=staticOnly(home.replace(/<main id="public">[\s\S]*?<\/main>/,()=>'<main id="window-home">'+feature+'</main>'));
   const overview=home.match(/<section class="wrap scores-overview"[\s\S]*?<\/section>/)?.[0];
   if(!overview)throw Error('Matchday overview missing');
@@ -37,6 +36,27 @@ function publicPages(home) {
     'index.html':markCurrentPage(index.replace('</body>','<script defer src="/home-slideshow.js"></script></body>'),'/'),
     'match-centre.html':markCurrentPage(scoreboard,'/match-centre.html#match-centre')
   };
+  const tournamentPage = (file,title,content) => {
+    const markup=staticOnly(withTitle(home.replace(publicMain,()=>'<main id="public">'+content+'</main>'),title));
+    pages[file]=markCurrentPage(markup,'/'+file);
+  };
+  const overviewContent=block('tournaments')
+    .replace('<h2>Tournaments</h2>','<h1>Tournaments</h1>')
+    .replace(/<details class="card season-entry" id="(season-0[1-5])">\s*<summary>(Season 0[1-5]) <span>(\d{4})[^<]*<\/span><\/summary>([\s\S]*?)<\/details>/g,
+      (_,id,season,year,events)=>{
+        const file='tournament-'+year+'.html';
+        const title='Trinco Premier T20 Cricket League '+year+' · '+season;
+        const heading='<div class="wrap page-heading"><p><a href="/tournaments.html">All tournaments</a></p><h1>'+title+'</h1></div>';
+        const featured=id==='season-05'
+          ? block('season').replace(/<h2>[^<]+<\/h2>/,'').replace('<div class="meta">Featured tournament</div>','')
+          : '';
+        const eventContent=featured
+          ? events.replace('<a href="#season">View Season 05 details</a> · ','')
+          : events;
+        tournamentPage(file,title,heading+featured+'<section class="wrap" aria-label="Season events">'+eventContent+'</section>');
+        return '<p class="card" id="'+id+'"><a href="/'+file+'">'+season+' · '+year+'</a></p>';
+      });
+  tournamentPage('tournaments.html','Tournaments',overviewContent);
   for(const [file,[title,ids]] of Object.entries(sections)){
     const [first,...rest]=ids.map(block);
     const heading=first.replace(/<h2>([^<]+)<\/h2>/,'<h1>$1</h1>');
