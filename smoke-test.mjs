@@ -130,6 +130,10 @@ async function run() {
   const rosterQuery='admin?club='+club.id;
   const [registered]=(await call(rosterQuery,'admin')).players;
   assert.equal(registered.name,'New Player');
+  assert.equal(Number(registered.wicketkeeper),1);
+  assert.equal(Number(registered.all_rounder),1);
+  assert.equal(registered.over40,null);
+  assert.equal('dob' in registered,false);
   assert.equal('nic' in registered,false);
   const detailQuery=rosterQuery+'&player='+registered.id;
   await call(detailQuery,'clubowner',undefined,403);
@@ -149,6 +153,9 @@ async function run() {
   await call('matches',null,undefined,401);
   await call('matches','manager1',{action:'group',team:'Home',group:'A'},403);
   await call('matches','admin',{action:'rules',cutoff:'2027-02-27',win:3,tie:1,loss:0,noResult:1,tieBreak:'Net run rate',qualifiers:1,confirmed:true});
+  const ageRoster=await call('admin?club=Home','admin');
+  assert.equal(ageRoster.cutoff,'2027-02-27');
+  assert.equal(ageRoster.players.filter(player=>player.over40).length,4);
   for(const team of ['Home','Away']) await call('matches','admin',{action:'group',team,group:'A'});
   await call('matches','admin',{action:'fixture',home:'Home',away:'Away',stage:'Group',starts:'2027-02-27T09:00',venue:'Trincomalee',scorer:'ScoreR@example.test'});
   const season=await call('match-centre');
