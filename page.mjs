@@ -583,8 +583,11 @@ function renderAdmin(data) {
             ['All-rounder',player.all_rounder===null?null:player.all_rounder?'Yes':'No']];
           const photo=/^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(player.photo || '') ?
             '<img class="admin-player-photo" src="'+esc(player.photo)+'" alt="Photo of '+esc(player.name)+'">' : '';
+          const formatter=new Intl.DateTimeFormat('en-LK',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Colombo'});
+          const history=player.history.length?'<ol>'+player.history.map(item=>'<li><strong>'+esc(item.event)+'</strong> · '+
+            esc(formatter.format(new Date(item.recorded_at)))+' · '+esc(item.actor)+'</li>').join('')+'</ol>':'<p>No history has been recorded for this player.</p>';
           body.innerHTML=photo+'<dl>'+fields.filter(([,value])=>value!=null).map(([label,value])=>'<dt>'+label+'</dt><dd>'+esc(value)+'</dd>').join('')+'</dl>'+
-            (player.nic?'':'<p>This player was registered before the extended form.</p>')+
+            (player.nic?'':'<p>This player was registered before the extended form.</p>')+'<h4>Review history</h4>'+history+
             (roster.players.find(row=>row.id===detail.dataset.player)?.state==='Pending'?
               form('review','<input type="hidden" name="kind" value="player"><input type="hidden" name="player" value="'+esc(detail.dataset.player)+'">'+
                 '<label>Player decision<select name="state" required><option value="">Select decision</option><option>Approved</option><option>Declined</option></select></label>',
