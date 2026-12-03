@@ -63,8 +63,15 @@ async function run() {
   sql('script',statements.join('\n'));
   await call('portal',null,undefined,401);
   await call('portal','manager1');
-  await call('player','newplayer',{name:'New Player',dob:'2000-01-01'});
-  await call('team','newplayer',{name:'Trinco XI'});
+  await call('player','newplayer',{name:'New Player',dob:'2000-01-01'},403);
+  await call('team','clubowner',{name:'Trinco XI'});
+  const club=(await call('portal','clubowner')).teams[0];
+  const registration={team:club.id,name:'New Player',dob:'2000-01-01'};
+  await call('player','newplayer',registration,403);
+  await call('player','admin',registration,403);
+  await call('player','clubowner',registration);
+  await call('player','clubowner',registration);
+  assert.deepEqual((await call('portal','clubowner')).teams[0].members,[{name:'New Player',state:'Accepted'}]);
   await call('matches',null,undefined,401);
   await call('matches','manager1',{action:'group',team:'Home',group:'A'},403);
   await call('matches','admin',{action:'rules',cutoff:'2027-02-27',win:3,tie:1,loss:0,noResult:1,tieBreak:'Net run rate',qualifiers:1,confirmed:true});
