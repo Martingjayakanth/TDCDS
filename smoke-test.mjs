@@ -113,6 +113,15 @@ async function run() {
   assert.deepEqual(sql('first','SELECT nic,wicketkeeper,all_rounder FROM player_registration_details WHERE team=?',[club.id]),
     {nic:'TEST123456',wicketkeeper:1,all_rounder:1});
   await call('player','clubowner',registration);
+  assert.ok(!(await call('players')).some(row=>row.name==='New Player'));
+  const [pending]=(await call('admin?club='+club.id,'admin')).players;
+  assert.equal(pending.state,'Pending');
+  const decision={team:club.id,player:pending.id,kind:'player',state:'Approved'};
+  await call('review','clubowner',decision,403);
+  await call('review','admin',{...decision,state:'Declined'});
+  assert.equal((await call('admin?club='+club.id,'admin')).players[0].state,'Declined');
+  await call('player','clubowner',registration);
+  await call('review','admin',decision);
   const allSubmissions=await call('admin','admin');
   assert.ok(allSubmissions.clubs.some(row=>row.id===club.id && Number(row.player_count)===1));
   const rosterQuery='admin?club='+club.id;
