@@ -163,6 +163,9 @@ body:has(#window-home){--home-gutter:clamp(1rem,3vw,4rem)}
 body:has(#window-home) .header .wrap,#window-home .wrap{width:calc(100% - 2 * var(--home-gutter));max-width:none}
 #window-home #home-slideshow .slide-controls{right:var(--home-gutter)}
 #window-home #home-slideshow figcaption{left:var(--home-gutter);max-width:calc(100% - 2 * var(--home-gutter) - 10rem)}
+
+body:has(#public){--public-gutter:clamp(1rem,3vw,4rem)}
+body:has(#public) .header .wrap,body:has(#public) .footer .wrap,#public.wrap,#public .wrap{width:calc(100% - 2 * var(--public-gutter));max-width:none}
 </style></head><body>
 <header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="80" height="80"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links site-links" aria-label="Main navigation"><a href="/">Home</a><a href="/about.html">About</a><a href="/tournaments.html">Tournaments</a><a href="/clubs.html">Registered Clubs</a><a href="/match-centre.html#players">Players</a><a href="/opportunities.html">Opportunities</a><a href="/match-centre.html#match-centre">Online Scores</a><a href="/contact.html">Contact</a><a class="button" href="/portal">Portal</a></nav></div></header>
 <main id="public"><div id="home"></div>
