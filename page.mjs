@@ -254,6 +254,41 @@ summary:focus-visible{outline:3px solid #bd8224;outline-offset:3px}
 .admin-detail-body dt{font-weight:700}
 .admin-detail-body dd{margin:0;overflow-wrap:anywhere}
 .admin-entry[hidden]{display:none}
+
+#portal.erp-dashboard{width:100%;max-width:none;margin:0;padding:0;min-height:100vh;display:grid;grid-template-columns:16rem minmax(0,1fr);background:#f2f5fa}
+#portal.erp-dashboard[hidden],.erp-dashboard [hidden]{display:none!important}
+.erp-sidebar{background:#10264c;color:#fff;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:1.4rem;padding:1.2rem}
+.erp-brand{display:flex;align-items:center;gap:.7rem;font-size:1.05rem}
+.erp-brand .crest{width:2.6rem;height:2.6rem;background:#fff}
+.erp-nav{display:flex;flex-direction:column;gap:.35rem}
+.erp-nav a{display:flex;align-items:center;min-height:44px;padding:.55rem .75rem;border-radius:.5rem;text-decoration:none;color:#e3ebfa;font-size:.92rem}
+.erp-nav a:hover,.erp-nav a[aria-current]{background:#25477d;color:#fff}
+.erp-nav a[aria-current]{font-weight:750}
+.erp-main{min-width:0;padding:0 clamp(1rem,3vw,3rem) 2rem}
+.erp-topbar{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:4.5rem;border-bottom:1px solid #d8e2f1}
+.erp-topbar h1{font-family:inherit;font-size:clamp(1.2rem,3vw,1.7rem);margin:0}
+.erp-topbar form,.erp-topbar form button{margin:0}
+.erp-dashboard [data-erp-panel]{padding:1.4rem 0}
+.erp-dashboard [data-erp-panel] > h2{font-family:inherit;font-size:clamp(1.4rem,3vw,2rem);margin:0 0 1rem}
+.erp-dashboard .notice:empty{display:none}
+.erp-dashboard #match-workspace{padding:0}
+.erp-dashboard #match-controls > h3{display:none}
+.erp-dashboard #match-controls .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));align-items:start}
+.erp-dashboard #match-controls .card h4{margin-top:0}
+.erp-dashboard .erp-fixture{max-width:36rem}
+.erp-dashboard .card{box-shadow:0 1px 2px #1224480d}
+.erp-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1rem}
+.erp-metric{display:flex;flex-direction:column;gap:.35rem;text-decoration:none;min-height:7rem}
+.erp-metric:hover{border-color:#2459b3}
+.erp-metric span{color:#47617f}
+.erp-metric strong{font-size:2rem;font-variant-numeric:tabular-nums}
+@media(max-width:800px){
+  #portal.erp-dashboard{grid-template-columns:minmax(0,1fr)}
+  .erp-sidebar{position:static;height:auto;gap:.5rem;padding:.65rem 1rem}
+  .erp-nav{flex-direction:row;overflow-x:auto;padding-bottom:.2rem}
+  .erp-nav a{white-space:nowrap}
+  .erp-topbar{min-height:3.65rem}
+}
 </style></head><body>
 ${authUi.admin ? '' : `<header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="80" height="80"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links site-links" aria-label="Main navigation"><a href="/">Home</a><a href="/about.html">About</a><details class="tournament-menu">
   <summary>Tournaments</summary>
@@ -335,13 +370,35 @@ ${authUi.admin ? '' : `<header class="header"><div class="wrap nav"><a class="br
 <section class="match" id="match-centre"><div class="wrap"><h2>Match Centre</h2><div class="tabs" aria-label="Match Centre views"><button type="button" aria-pressed="true" data-tab="Fixtures">Fixtures</button><button type="button" aria-pressed="false" data-tab="Live">Live &amp; provisional</button><button type="button" aria-pressed="false" data-tab="Results">Results</button><button type="button" aria-pressed="false" data-tab="Standings">Standings</button></div><div class="tabs-content" id="match-panel" aria-live="polite">Loading matches.</div></div></section>
 <section class="wrap" id="players"><h2>Players</h2><p>Browse players registered by TDCDS clubs.</p><div class="player-filters"><label class="player-search">Search players<input id="player-filter" type="search" placeholder="Player or club name" disabled></label><label>Filter by club<select id="player-club" disabled><option value="">All clubs</option></select></label></div><p id="player-count" aria-live="polite">Loading players.</p><div class="grid" id="player-list"></div></section><section class="wrap" id="playoffs"><h2>Season 05 Playoffs</h2><div class="grid" id="playoff-fixtures" aria-live="polite"><p>Loading playoff fixtures.</p></div></section><section class="wrap" id="rankings"><h2>Season 05 leaderboards</h2><div class="grid" id="season-leaders" aria-live="polite"><p>Loading player statistics.</p></div></section><section class="wrap" id="clubs"><h2>Registered Clubs</h2><div class="club-page-grid"><div class="card club-signup-card"><h3>Register your club</h3><p>Sign in to register your club. Once it’s registered, open your roster to add players.</p><p class="actions club-actions" id="club-signin"><a class="button" href="/portal?next=clubs">Sign in to register</a> <a href="/portal?mode=signup&amp;next=clubs">Create an account</a></p><form id="club-registration" hidden><label>Club name<input name="name" maxlength="100" minlength="2" required></label><div><button type="submit">Register club</button></div></form><p id="club-notice" class="notice" role="status"></p></div><div class="card"><h3>Club directory</h3><div id="club-list" aria-live="polite">Loading clubs.</div></div></div><p><a href="#teams">View confirmed Season 05 teams</a></p></section><section class="wrap" id="teams"><h2>Confirmed teams</h2><div class="card" id="team-list" aria-live="polite">Loading teams.</div></section>
 <section class="wrap" id="opportunities"><h2>Opportunities</h2><div class="grid"><article class="card"><h3>Players</h3><p>Contact your club owner to be registered for the tournament.</p></article><article class="card"><h3>Teams and clubs</h3><p>Enter an eligible team for Season 05 through the tournament portal.</p><a href="/portal">Open tournament entry</a></article></div></section><section class="wrap" id="contact"><h2>Contact Us</h2><div class="card"><h3>Trincomalee District Cricket Development Society</h3><p>Trincomalee, Eastern Province, Sri Lanka</p><p>Official enquiry details will be published here once confirmed.</p><a href="/portal">Open the registration portal</a></div></section></main>`}
-<main id="portal" class="wrap portal${authUi.admin && !signedIn?' erp-login':''}" hidden>
+<main id="portal" class="wrap portal${authUi.admin ? (signedIn?' erp-dashboard':' erp-login') : ''}" hidden>
+${authUi.admin && signedIn ? `<aside class="erp-sidebar">
+  <div class="erp-brand"><img class="crest" src="/tdcds-crest.jpg" alt="" width="48" height="48"><strong>TDCDS ERP</strong></div>
+  <nav class="erp-nav" aria-label="ERP workspace">
+    <a href="#overview" data-erp-link>Overview</a>
+    <a href="#approvals" data-erp-link>Tournament approvals</a>
+    <a href="#registrations" data-erp-link>Clubs &amp; players</a>
+    <a href="#setup" data-erp-link>Tournament setup</a>
+    <a href="#matches" data-erp-link>Fixtures &amp; results</a>
+  </nav>
+</aside>
+<div class="erp-main">
+<header class="erp-topbar"><h1>TDCDS ERP</h1>${authUi.signOut || ''}</header>` : ''}
 ${authUi.admin && !signedIn
   ? '<img class="crest erp-crest" src="/tdcds-crest.jpg" alt="TDCDS crest" width="144" height="144">'
-  : `<div class="inline"><span class="tag">TRINCO PREMIER T20 CRICKET  ·  SEASON 05</span>${signedIn?(authUi.signOut || '<a href="/signout-with-chatgpt?return_to=%2F">Sign out</a>'):''}</div>`}
-<h1>${authUi.admin ? (signedIn?'TDCDS ERP':'TDCDS ERP Login') : (signedIn?'Club Portal':'Club Login')}</h1>
-${signedIn?(authUi.admin?'<p>Review tournament entries, manage fixtures and approve results.</p>':'<p>Manage your club, register players and submit tournament entries.</p>')+'<p id="notice" class="notice" role="status"></p><div id="workspace">Loading your portal.</div>':(authUi.signIn || '<div class="card"><h2>Sign in to register</h2><p>Use your ChatGPT account to register as a player, manage a team, or submit a tournament entry.</p><a class="button" target="_top" href="/signin-with-chatgpt?return_to=%2Fportal">Sign in with ChatGPT</a></div>')}
-${signedIn?'<section id="match-workspace"><h2>Tournament matches</h2><p class="notice" id="match-notice" role="status"></p><div id="match-recovery" class="inline" hidden><button type="button" data-retry>Retry pending update</button><button type="button" class="muted" data-discard>Discard and reload</button></div><div id="match-controls"></div><label>Fixture<select id="match-select"><option>Loading fixtures.</option></select></label><div id="match-detail"></div></section>':''}
+  : authUi.admin ? '' : `<div class="inline"><span class="tag">TRINCO PREMIER T20 CRICKET  ·  SEASON 05</span>${signedIn?(authUi.signOut || '<a href="/signout-with-chatgpt?return_to=%2F">Sign out</a>'):''}</div>`}
+${authUi.admin && signedIn ? '' : `<h1>${authUi.admin ? 'TDCDS ERP Login' : (signedIn?'Club Portal':'Club Login')}</h1>`}
+${signedIn?(authUi.admin?'':'<p>Manage your club, register players and submit tournament entries.</p>')+'<p id="notice" class="notice" role="status"></p><div id="workspace">Loading your portal.</div>':(authUi.signIn || '<div class="card"><h2>Sign in to register</h2><p>Use your ChatGPT account to register as a player, manage a team, or submit a tournament entry.</p><a class="button" target="_top" href="/signin-with-chatgpt?return_to=%2Fportal">Sign in with ChatGPT</a></div>')}
+${signedIn?`<section id="match-workspace">${authUi.admin?'':'<h2>Tournament matches</h2>'}
+  <p class="notice" id="match-notice" role="status"></p>
+  <div id="match-recovery" class="inline" hidden><button type="button" data-retry>Retry pending update</button><button type="button" class="muted" data-discard>Discard and reload</button></div>
+  ${authUi.admin?'<section id="setup" data-erp-panel hidden><h2>Tournament setup</h2>':''}
+  <div id="match-controls"></div>
+  ${authUi.admin?'</section><section id="matches" data-erp-panel hidden><h2>Fixtures &amp; results</h2>':''}
+  <label class="erp-fixture">Fixture<select id="match-select"><option>Loading fixtures.</option></select></label>
+  <div id="match-detail"></div>
+  ${authUi.admin?'</section>':''}
+</section>`:''}
+${authUi.admin && signedIn ? '</div>' : ''}
 </main>
 ${authUi.admin ? '' : `<footer class="footer"><div class="wrap"><strong>Trincomalee District Cricket Development Society</strong><span>Trinco Premier T20 Cricket League · TDCDS &amp; TS40</span></div></footer>`}
 <script>
@@ -410,6 +467,23 @@ function lazyAdminDetails(details, load) {
     }
   });
 }
+function showErpPanel() {
+  const erp=document.querySelector('.erp-dashboard');
+  if(!erp) return;
+  const links=[...erp.querySelectorAll('[data-erp-link]')];
+  const active=links.find(link=>link.hash===location.hash) || links[0];
+  for(const link of links) {
+    if(link===active) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+  const panel=active.hash.slice(1);
+  for(const section of erp.querySelectorAll('[data-erp-panel]')) section.hidden=section.id!==panel;
+  document.querySelector('#match-workspace').hidden=!['setup','matches'].includes(panel);
+}
+if(adminPage && signedIn) {
+  showErpPanel();
+  window.addEventListener('hashchange',showErpPanel);
+}
 function renderAdmin(data) {
   const review = data.entries.map(e=>{
     const roster=JSON.parse(e.squad);
@@ -422,8 +496,17 @@ function renderAdmin(data) {
   const filters='<label>Filter by status<select id="entry-status"><option value="">All entries</option><option>Pending</option><option>Approved</option><option>Declined</option></select></label><p id="entry-filter-count" role="status"></p>';
   const workspace=document.querySelector('#workspace');
   const previousStatus=workspace.querySelector('#entry-status')?.value || '';
-  workspace.innerHTML=section('Tournament approvals',review?filters+'<div class="grid">'+review+'</div>':card('No tournament entries have been submitted.'))+
-    section('Club and player submissions',clubs?'<div class="grid">'+clubs+'</div>':card('No clubs have registered yet.'));
+  const metric=(label,count,href)=>'<a class="card erp-metric" href="#'+href+'"><span>'+label+'</span><strong>'+count+'</strong></a>';
+  const metrics=metric('Registered clubs',data.clubs.length,'registrations')+
+    metric('Registered players',data.clubs.reduce((sum,club)=>sum+Number(club.player_count),0),'registrations')+
+    metric('Pending approvals',data.entries.filter(entry=>entry.state==='Pending').length,'approvals')+
+    metric('Approved entries',data.entries.filter(entry=>entry.state==='Approved').length,'approvals');
+  workspace.innerHTML='<section id="overview" data-erp-panel hidden><h2>Overview</h2><div class="erp-metrics">'+metrics+'</div></section>'+
+    '<section id="approvals" data-erp-panel hidden><h2>Tournament approvals</h2>'+
+      (review?filters+'<div class="grid">'+review+'</div>':card('No tournament entries have been submitted.'))+'</section>'+
+    '<section id="registrations" data-erp-panel hidden><h2>Clubs &amp; players</h2>'+
+      (clubs?'<div class="grid">'+clubs+'</div>':card('No clubs have registered yet.'))+'</section>';
+  showErpPanel();
   const status=workspace.querySelector('#entry-status');
   if(status) {
     const filter=()=>{
