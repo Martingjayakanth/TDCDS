@@ -194,15 +194,44 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .season-gallery figcaption{position:static;background:none;color:inherit;padding:.35rem 0}
 .season-gallery a{display:block}
 summary:focus-visible{outline:3px solid #bd8224;outline-offset:3px}
+
+.header .site-links{position:relative;z-index:5}
+.tournament-menu{position:relative}
+.tournament-menu > summary{display:flex;align-items:center;gap:.5rem;min-height:44px;padding:.5rem .65rem;border-radius:.45rem;cursor:pointer;white-space:nowrap;list-style:none}
+.tournament-menu > summary::-webkit-details-marker{display:none}
+.tournament-menu > summary::after{content:"";width:.45rem;height:.45rem;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.8}
+.tournament-menu[open] > summary::after{transform:translateY(2px) rotate(225deg)}
+.tournament-menu[open] > summary,.tournament-menu > summary:hover,.tournament-menu:has([aria-current="page"]) > summary{background:#ffffff19}
+.tournament-menu-list{position:absolute;top:calc(100% + .4rem);left:0;min-width:15rem;margin:0;padding:.35rem;list-style:none;border:1px solid var(--line);border-radius:.75rem;background:#fff;color:#10264c;box-shadow:0 .85rem 2rem #08162d40}
+.header .tournament-menu-list a{display:flex;width:100%;justify-content:space-between;gap:1.25rem}
+.header .site-links .tournament-menu-list a:hover,.header .site-links .tournament-menu-list a:focus-visible{background:#edf3fc}
+.tournament-menu-list span{color:#47617f}
+.season-entry{scroll-margin-top:1rem}
+.season-entry:target{border-color:#2459b3}
+@media(max-width:600px){
+  .tournament-menu{position:static}
+  .tournament-menu > summary{padding-inline:.4rem;font-size:.875rem}
+  .tournament-menu-list{top:100%;width:min(100%,18rem);min-width:0}
+}
 </style></head><body>
-<header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="80" height="80"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links site-links" aria-label="Main navigation"><a href="/">Home</a><a href="/about.html">About</a><a href="/tournaments.html">Tournaments</a><a href="/clubs.html">Registered Clubs</a><a href="/match-centre.html#players">Players</a><a href="/opportunities.html">Opportunities</a><a href="/match-centre.html#match-centre">Online Scores</a><a href="/contact.html">Contact</a><a class="button" href="/portal">Portal</a></nav></div></header>
+<header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="80" height="80"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links site-links" aria-label="Main navigation"><a href="/">Home</a><a href="/about.html">About</a><details class="tournament-menu">
+  <summary>Tournaments</summary>
+  <ul class="tournament-menu-list">
+    <li><a href="/tournaments.html">Tournament overview</a></li>
+      <li><a href="/tournaments.html#season-05"><strong>Season 05</strong><span>2027</span></a></li>
+      <li><a href="/tournaments.html#season-04"><strong>Season 04</strong><span>2026</span></a></li>
+      <li><a href="/tournaments.html#season-03"><strong>Season 03</strong><span>2025</span></a></li>
+      <li><a href="/tournaments.html#season-02"><strong>Season 02</strong><span>2024</span></a></li>
+      <li><a href="/tournaments.html#season-01"><strong>Season 01</strong><span>2023</span></a></li>
+  </ul>
+</details><a href="/clubs.html">Registered Clubs</a><a href="/match-centre.html#players">Players</a><a href="/opportunities.html">Opportunities</a><a href="/match-centre.html#match-centre">Online Scores</a><a href="/contact.html">Contact</a><a class="button" href="/portal">Portal</a></nav></div></header>
 <main id="public"><div id="home"></div>
 <section class="coast-hero"><div class="wrap coast-grid"><div class="coast-copy"><p class="coast-kicker">TRINCOMALEE DISTRICT · EASTERN PROVINCE</p><h1>Trincomalee cricket<br>starts here.</h1><p>Follow local teams, find upcoming fixtures and catch the latest match results.</p><div class="actions"><a class="button" href="/match-centre.html#match-centre">Online Scores</a><a class="button coast-secondary" href="/tournaments.html#season">Season 05</a></div></div><figure class="coast-photo" id="home-slideshow" aria-label="TDCDS photo slideshow"><img src="/home-slides/season-02-final-medallion.webp" alt="TS40 medallion from the 2024 Season 02 final" width="1280" height="853" fetchpriority="high" data-fit="contain" style="object-fit:contain"><figcaption><span data-slide-caption>Trinco T20 Cricket League 2024 · Season 02 Final</span> <a data-slide-credit hidden>Photo credit</a> <a data-slide-license hidden>License</a></figcaption><div class="slide-controls" hidden><button type="button" data-slide-prev aria-label="Previous photo">‹</button><button type="button" data-slide-toggle>Pause</button><button type="button" data-slide-next aria-label="Next photo">›</button></div></figure></div></section><aside class="season-feature"><div class="wrap"><p>FEATURED TOURNAMENT · SEASON 05</p><h2>Trinco Premier T20 Cricket League 2027</h2><p>27 February – 4 April 2027</p><a class="button" href="/tournaments.html#season">View Season 05</a></div></aside><nav class="wrap quick-links" aria-label="Cricket quick links"><a href="/match-centre.html#match-centre">Fixtures &amp; Results</a><a href="/clubs.html">Registered Clubs</a><a href="/match-centre.html#rankings">Player Rankings</a></nav>
 <div class="wrap facts"><div><strong>16 teams</strong><span>Tournament capacity</span></div><div><strong>2 groups</strong><span>Group stage</span></div><div><strong>LKR 30,000</strong><span>Team entry fee</span></div></div>
 <section class="wrap scores-overview" aria-labelledby="score-overview-title"><h2 id="score-overview-title">Matchday</h2><div class="grid" id="score-overview" aria-live="polite"><p>Loading fixtures and scores.</p></div></section><section class="wrap" id="about"><div class="coast-kicker">CRICKET &amp; COMMUNITY</div><h2>About Us</h2><p>Trincomalee is on Sri Lanka’s eastern coast, around a natural harbour. Fort Frederick, Koneswaram Temple and nearby Nilaveli are part of the district’s coastal identity. In Sri Lanka Cricket’s development structure, Trincomalee sits within the Eastern Province alongside Batticaloa and Ampara.</p><p>TDCDS brings the local game together here, with fixtures, team entries, player squads and official scorecards.</p><p class="coast-sources"><a href="https://www.srilanka.travel/ArrivebyaCruise/trinco-port.php">Explore Trincomalee with Sri Lanka Tourism</a> · <a href="https://srilankacricket.lk/national-development-plan/">Sri Lanka Cricket’s district structure</a></p><h3>Our objectives</h3><p>The Trincomalee District Cricket Development Society works to develop cricket across the district.</p><ul class="list"><li><strong>Grassroots and talent development</strong>. Identify, nurture, and develop cricket talent from a young age through grassroots programmes and opportunities to progress.</li><li><strong>Cricket facilities</strong>. Support the improvement of cricket grounds, practice facilities, equipment, and related infrastructure across Trincomalee District.</li><li><strong>Training and capacity building</strong>. Organise cricket-specific training for coaches and officials and help local clubs strengthen their ability to develop the game.</li><li><strong>Competitions and tournaments</strong>. Organise and support local cricket competitions that give players and teams regular opportunities to compete.</li><li><strong>Community engagement</strong>. Bring communities together through cricket and encourage wider participation through local outreach.</li><li><strong>Sports culture and fair play</strong>. Promote cricket, good sportsmanship, respect, and fair play on and off the field.</li><li><strong>Collaboration</strong>. Work with cricket clubs, associations, and other cricket organisations to support the development of the game.</li><li><strong>Sustainability and evaluation</strong>. Plan for the long-term continuity of cricket programmes, monitor their progress, and use the findings to improve future activities.</li></ul><p>TDCDS training is specific to cricket. The Society does not provide primary or secondary education.</p><div class="grid"><article class="card"><h3>Local teams</h3><p>Find the teams representing our district in Season 05.</p><a href="#teams">View confirmed teams</a></article><article class="card"><h3>Our players</h3><p>Browse players from approved squads and follow their tournament performances.</p><a href="#players">Explore the player directory</a></article></div></section><section class="wrap society" aria-labelledby="society-title"><h2 id="society-title">The Society</h2><div class="grid"><article class="card" id="committee"><h3>Management Committee</h3><p>Committee names and appointments will be published when confirmed.</p></article><article class="card" id="vision"><h3>Vision</h3><p>A Trincomalee District where cricket thrives in every community and people of all ages and backgrounds have the chance to play, improve and represent their clubs.</p></article><article class="card" id="mission"><h3>Mission</h3><p>Strengthen local clubs, help players develop their skills, and organise fair, well-run competitions. Keep fixtures, live scores and official results easy to find so the whole community can follow the game.</p></article><article class="card" id="why"><h3>Why We Exist</h3><p>Cricket brings Trincomalee together. TDCDS gives players, clubs and supporters a place to connect, celebrate local talent and get involved. From a young player’s first match to a district final, we want more people to feel part of the game.</p></article></div></section><section class="wrap" id="tournaments">
   <h2>Tournaments</h2>
   <h3>Trinco Premier T20 Cricket League</h3>
-  <details class="card season-entry">
+  <details class="card season-entry" id="season-05">
     <summary>Season 05 <span>2027 · Featured tournament</span></summary>
     <div class="season-entry-body">
       <p>The tournament runs from 27 February to 4 April 2027.</p>
@@ -415,5 +444,25 @@ function startTournamentOverview() {
   setInterval(()=>{if(!document.hidden)refresh();},30000);
 }
 if (!portal) startTournamentOverview();
+</script><script type="module">
+const tournamentMenu = document.querySelector('.tournament-menu');
+function showSelectedSeason() {
+  const season = document.getElementById(location.hash.slice(1));
+  if (season?.matches('details.season-entry')) season.open = true;
+}
+showSelectedSeason();
+window.addEventListener('hashchange', showSelectedSeason);
+tournamentMenu.addEventListener('click', event => {
+  if (event.target.closest('a')) tournamentMenu.open = false;
+});
+document.addEventListener('click', event => {
+  if (!tournamentMenu.contains(event.target)) tournamentMenu.open = false;
+});
+tournamentMenu.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && tournamentMenu.open) {
+    tournamentMenu.open = false;
+    tournamentMenu.querySelector('summary').focus();
+  }
+});
 </script></body></html>`;
 }
