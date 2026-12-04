@@ -170,6 +170,29 @@ export default {
       } else if (path === '/api/review') {
         if (!admin) return fail('Committee access is required.',403);
         const state = body.state;
+        if (body.kind === 'transfer') {
+          const playerId = clean(body.player,36);
+          const destination = clean(body.destination,36);
+          if (!playerId || !destination || destination===teamId) return fail('Choose a different destination club.');
+          const target = await q("SELECT id FROM teams WHERE id=? AND club_status='Approved'",destination).first();
+          if (!target) return fail('Choose an approved destination club.',409);
+          const source = await q("SELECT player FROM members WHERE team=? AND player=? AND state='Accepted'",teamId,playerId).first();
+          if (!source) return fail('Only an approved player can be transferred.',409);
+          const entry = await q("SELECT team FROM entries WHERE team IN (?,?) AND state IN ('Pending','Approved') LIMIT 1",teamId,destination).first();
+          if (entry) return fail('A club has a pending or approved tournament entry. Resolve the entry before transferring this player.',409);
+          const existing = await q('SELECT state FROM members WHERE team=? AND player=?',destination,playerId).first();
+          if (existing && existing.state!=='Transferred') return fail('This player already has a registration at the destination club.',409);
+          await q(`INSERT INTO members(team,player,state) VALUES (?,?,'Accepted')
+            ON CONFLICT(team,player) DO UPDATE SET state='Accepted'`,destination,playerId).run();
+          await q('UPDATE player_registration_details SET team=? WHERE team=? AND player=?',destination,teamId,playerId).run();
+          await q("UPDATE members SET state='Transferred' WHERE team=? AND player=?",teamId,playerId).run();
+          const recordedAt=new Date().toISOString();
+          for (const [club,event] of [[teamId,'Transferred out'],[destination,'Transferred in']]) {
+            await q('INSERT INTO player_review_history(id,team,player,event,actor,recorded_at) VALUES (?,?,?,?,?,?)',
+              crypto.randomUUID(),club,playerId,event,email || user,recordedAt).run();
+          }
+          return reply({ok:true});
+        }
         if (body.kind === 'player') {
           const playerId = clean(body.player,36);
           if (!['Approved','Declined'].includes(state)) return fail('Choose a valid player decision.');
