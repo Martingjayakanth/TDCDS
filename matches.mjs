@@ -277,6 +277,7 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
         state.events.push({type:action});
       } else if (['ball','correct'].includes(action)) {
         const {striker,partner,bowler,bat,extra,kind,dismissed,how} = body;
+        need(how!=='lbw','LBW is not permitted in Season 05.');
         const event={type:'ball',striker,partner,bowler,bat,extra,kind,dismissed,how};
         if (action==='ball') state.events.push(event);
         else {
