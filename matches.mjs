@@ -186,6 +186,11 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
         need(typeof home==='string' && typeof away==='string' && home!==away && ['Group','Playoff'].includes(stage),'Select two different teams and a stage.');
         const scheduledStart = fixtureStart(starts);
         need(venue.length>0 && venue.length<=120 && scorer.length<=254 && emailPattern.test(scorer),'Enter a venue and scorer email.');
+        if (stage==='Group') {
+          const existing=await q(`SELECT id FROM matches WHERE stage='Group' AND
+            ((home=? AND away=?) OR (home=? AND away=?)) LIMIT 1`,home,away,away,home).first();
+          need(!existing,'These teams already have a group fixture. Use Reschedule fixture to change its date, time or venue.',409);
+        }
         await checkFixtureSlot(q,{home,away,starts:scheduledStart,venue,scorer});
         const result = await q(`INSERT INTO matches(id,home,away,starts,venue,stage,scorer)
           SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM entries WHERE team IN (?,?) AND state='Approved')=2
