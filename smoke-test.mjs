@@ -253,8 +253,19 @@ async function run() {
   }
   await call('enter','receivingowner',entry,400);
   await call('review','admin',{kind:'player',team:destination,player:'EntryPlayer0',state:'Approved'});
-  await call('enter','receivingowner',entry);
-  await call('enter','receivingowner',entry,409);
+  for(let i=10;i<20;i++) {
+    const player='EntryPlayer'+i;
+    sql('run','INSERT INTO players(id,code,name,dob) VALUES (?,?,?,?)',[player,player,player,'1980-01-01']);
+    sql('run','INSERT INTO members(team,player,state) VALUES (?,?,?)',[destination,player,'Accepted']);
+  }
+  const choices=(await call('portal','receivingowner')).teams[0].squadOptions.map(player=>player.code);
+  assert.equal(choices.length,21);
+  await call('enter','receivingowner',entry,400);
+  await call('enter','receivingowner',{...entry,players:choices},400);
+  await call('enter','receivingowner',{...entry,players:[...choices.slice(0,10),'Home0']},400);
+  const selectedEntry={...entry,players:choices.slice(0,11)};
+  await call('enter','receivingowner',selectedEntry);
+  await call('enter','receivingowner',selectedEntry,409);
   assert.ok(!(await call('teams')).some(team=>team.name==='Receiving XI'));
   const submitted=(await call('admin','admin')).entries.find(item=>item.id===destination);
   assert.equal(submitted.state,'Pending');
