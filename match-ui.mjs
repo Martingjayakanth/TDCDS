@@ -137,6 +137,12 @@ export function startMatchUi(downloadCsv) {
         (list?form('lineup','<input type="hidden" name="team" value="'+escape(id)+'">'+list,'Save playing XI'):'<p>No eligible squad records are available. Ask the committee to check your approved registration.</p>'));
     }
     if(m.compliance && m.toss) html+=card('<h3>Over-40 participation</h3>'+Object.entries(m.compliance).map(([id,c])=>'<p>'+escape(m.names[id])+'  ·  '+c.eligible+' in the XI  ·  '+c.participated+' batted or bowled  ·  '+(c.met?'Requirement met':m.status==='Live'?'Requirement pending':'Requirement flagged')+'</p>').join(''));
+    if (m.admin && m.status==='Scheduled' && !m.toss) {
+      const starts=new Date(Date.parse(m.score.starts)+330*60*1000).toISOString().slice(0,16);
+      html+=card('<h3>Reschedule fixture</h3>'+form('reschedule',
+        field('Start time in Sri Lanka','starts','datetime-local',starts,'min="2027-02-27T00:00" max="2027-04-04T23:59"')+
+        field('Venue','venue','text',m.score.venue,'maxlength="120"'),'Save schedule'));
+    }
     if (m.admin && m.status!=='Official') html+=card('<h3>Committee actions</h3>'+
       form('assign',field('Assigned scorer sign-in email','scorer','email',m.scorer),'Update scorer')+
       (m.status==='Provisional'?form('approve','<label class="check"><input type="checkbox" name="acknowledge"> Acknowledge any over-40 participation flags</label>','Publish official result')+form('reopen','','Return for corrections'):''));
