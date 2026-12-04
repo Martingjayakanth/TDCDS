@@ -97,7 +97,14 @@ async function run() {
   for (const signedIn of [true,false]) new Script(page(signedIn).split('<script>')[1].split('</script>')[0]);
   const {readFileSync}=await import('node:fs');
   const schema=['0000_portal','0001_matches'].map(name=>readFileSync('drizzle/'+name+'.sql','utf8')).join('\n');
-  const statements=[schema,`CREATE TABLE player_review_history (
+  const statements=[schema,`CREATE TABLE club_notices (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  published_at TEXT NOT NULL,
+  archived_at TEXT
+);
+`,`CREATE TABLE player_review_history (
   id TEXT PRIMARY KEY,
   team TEXT NOT NULL,
   player TEXT NOT NULL,
@@ -136,6 +143,17 @@ async function run() {
   await call('portal',null,undefined,401);
   const clubPortal=await call('portal','manager1');
   assert.equal('entries' in clubPortal,false);
+  const bulletin={kind:'notice',intent:'publish',title:'Scorer briefing',message:'Meet at the ground.'};
+  await call('review','manager1',bulletin,403);
+  await call('review','admin',bulletin);
+  const note=(await call('admin','admin')).notices[0];
+  assert.equal(note.title,bulletin.title);
+  const clubNote=(await call('portal','manager1')).notices[0];
+  assert.equal(clubNote.message,bulletin.message);
+  assert.equal('id' in clubNote,false);
+  await call('portal',null,undefined,401);
+  await call('review','admin',{kind:'notice',intent:'archive',notice:note.id});
+  assert.deepEqual((await call('portal','manager1')).notices,[]);
   assert.equal('entries' in await call('portal','admin'),false);
   await call('admin',null,undefined,401);
   await call('admin','manager1',undefined,403);
