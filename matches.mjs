@@ -116,10 +116,21 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
         const teams=admin ? await groupTeams(all) : [];
         const matches=rows.map(({id,home_name,away_name,starts,status,venue,stage})=>({id,home:home_name,away:away_name,starts,status,venue,stage}));
         if (!admin) return reply({admin,rules,teams,matches});
-        const semifinalSuggestions=semifinalPreview(tableFor(teams,rows.map(unpack),rules),rows,rules)
-          .filter(pair=>!matches.some(match=>match.stage==='Playoff' &&
-            (match.home===pair.home && match.away===pair.away || match.home===pair.away && match.away===pair.home)));
-        return reply({admin,rules,teams,matches,semifinalSuggestions});
+        const semifinalPairs=semifinalPreview(tableFor(teams,rows.map(unpack),rules),rows,rules);
+        const playoffRows=rows.filter(match=>match.stage==='Playoff');
+        const fixturesFor=pair=>playoffRows.filter(match=>
+          (match.home_name===pair.home && match.away_name===pair.away) ||
+          (match.home_name===pair.away && match.away_name===pair.home));
+        const semifinalSuggestions=semifinalPairs.filter(pair=>!fixturesFor(pair).length);
+        const winners=semifinalPairs.map(pair=>{
+          const fixtures=fixturesFor(pair);
+          if(fixtures.length!==1 || fixtures[0].status!=='Official') return null;
+          return publicMatch(unpack(fixtures[0])).result?.winner || null;
+        });
+        const final=winners.length===2 && winners.every(Boolean) && winners[0]!==winners[1]
+          ? {home:winners[0],away:winners[1]} : null;
+        const finalSuggestion=final && !fixturesFor(final).length ? final : null;
+        return reply({admin,rules,teams,matches,semifinalSuggestions,finalSuggestion});
       }
       const row = rows.find(m=>m.id===id);
       need(row,'Match not found.',404);
