@@ -565,7 +565,7 @@ function renderAdmin(data) {
         const controls=document.createElement('div');
         controls.className='registration-fields';
         controls.innerHTML='<label>Player name<input type="search" data-roster-name placeholder="Search this club"></label>'+
-          '<label>Approval status<select data-roster-state><option value="">All statuses</option><option value="Accepted">Approved</option><option>Pending</option><option>Declined</option><option>Invited</option></select></label>'+
+          '<label>Approval status<select data-roster-state><option value="">All statuses</option><option value="Accepted">Approved</option><option>Pending</option><option>Declined</option><option>Invited</option><option>Transferred</option></select></label>'+
           '<label>Playing role<select data-roster-role><option value="">All roles</option><option value="wicketkeeper">Wicketkeeper</option><option value="all_rounder">All-rounder</option></select></label>'+
           '<label class="check"><input type="checkbox" data-roster-age '+(roster.cutoff?'':'disabled')+'> Over 40 only</label>'+
           '<p class="registration-wide">'+(roster.cutoff?'Eligibility date · '+esc(roster.cutoff):'Set the over-40 eligibility date in Tournament Setup to enable the age filter.')+'</p>';
@@ -624,12 +624,19 @@ function renderAdmin(data) {
           const formatter=new Intl.DateTimeFormat('en-LK',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Colombo'});
           const history=player.history.length?'<ol>'+player.history.map(item=>'<li><strong>'+esc(item.event)+'</strong> · '+
             esc(formatter.format(new Date(item.recorded_at)))+' · '+esc(item.actor)+'</li>').join('')+'</ol>':'<p>No history has been recorded for this player.</p>';
+          const playerState=roster.players.find(row=>row.id===detail.dataset.player)?.state;
+          const destinations=data.clubs.filter(target=>target.id!==club.dataset.club && target.club_status==='Approved');
+          const transfer=playerState==='Accepted' && destinations.length ? '<h4>Transfer player</h4>'+
+            form('review','<input type="hidden" name="kind" value="transfer"><input type="hidden" name="player" value="'+esc(detail.dataset.player)+'">'+
+              '<label>Destination club<select name="destination" required><option value="">Select club</option>'+
+              destinations.map(target=>'<option value="'+esc(target.id)+'">'+esc(target.name)+'</option>').join('')+
+              '</select></label>','Transfer player',club.dataset.club):'';
           body.innerHTML=photo+'<dl>'+fields.filter(([,value])=>value!=null).map(([label,value])=>'<dt>'+label+'</dt><dd>'+esc(value)+'</dd>').join('')+'</dl>'+
             (player.nic?'':'<p>This player was registered before the extended form.</p>')+'<h4>Review history</h4>'+history+
             (roster.players.find(row=>row.id===detail.dataset.player)?.state==='Pending'?
               form('review','<input type="hidden" name="kind" value="player"><input type="hidden" name="player" value="'+esc(detail.dataset.player)+'">'+
                 '<label>Player decision<select name="state" required><option value="">Select decision</option><option>Approved</option><option>Declined</option></select></label>',
-                'Save player decision',club.dataset.club):'');
+                'Save player decision',club.dataset.club):'')+transfer;
         });
       }
     });
