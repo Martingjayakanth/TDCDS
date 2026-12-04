@@ -116,16 +116,30 @@ export function startMatchUi(downloadCsv) {
     const r=catalog.rules||{};
     const teams=[['','Select a team'],...catalog.teams.map(t=>[t.id,t.name+(t.group_name?'  ·  Group '+t.group_name:'')])];
     const points=[['win','Win',2],['tie','Tie',1],['loss','Loss',0],['noResult','No result',1]].map(([name,label,fallback])=>field(label+' points',name,'number',r[name]??fallback,'min="0" max="20"')).join('');
+    const suggestions=catalog.semifinalSuggestions || [];
+    const pairingButtons=suggestions.length?'<p>Suggested semi-finals</p><div class="actions">'+
+      suggestions.map((pair,i)=>'<button type="button" class="muted" data-semifinal="'+i+'">'+
+        escape(pair.home)+' vs '+escape(pair.away)+'</button>').join('')+'</div>':'';
     controls.innerHTML='<h3>Committee setup</h3>'+grid(
       card('<h4>Tournament rules</h4>'+form('rules',field('Over-40 age eligibility date','cutoff','date',r.cutoff||'2027-02-27')+points+
         select('Tie-break','tieBreak',['Shared rank','Wins','Net run rate'].map(x=>[x,x]),r.tieBreak)+
         field('Playoff places per group','qualifiers','number',r.qualifiers??0,'min="0" max="8"')+
         '<label class="check"><input type="checkbox" name="confirmed" '+(r.confirmed?'checked':'')+'> Committee has confirmed these rules</label>','Save rules'))+
       card('<h4>Assign to group</h4>'+form('group',select('Approved team','team',teams)+select('Group','group',[['A','A'],['B','B']]),'Save group'))+
-      card('<h4>Schedule fixture</h4>'+form('fixture',select('Home team','home',teams)+select('Away team','away',teams)+
+      card('<h4>Schedule fixture</h4>'+pairingButtons+form('fixture',select('Home team','home',teams)+select('Away team','away',teams)+
         select('Stage','stage',[['Group','Group'],['Playoff','Playoff']])+field('Start time in Sri Lanka','starts','datetime-local','2027-02-27T09:00',
           'min="2027-02-27T00:00" max="2027-04-04T23:59"')+field('Venue','venue','text','','maxlength="120"')+
         field('Scorer sign-in email','scorer','email','','maxlength="254"'),'Publish fixture')));
+    const fixture=controls.querySelector('[data-match-action="fixture"]');
+    for(const button of controls.querySelectorAll('[data-semifinal]')){
+      button.onclick=()=>{
+        const pair=suggestions[Number(button.dataset.semifinal)];
+        fixture.elements.home.value=catalog.teams.find(team=>team.name===pair.home).id;
+        fixture.elements.away.value=catalog.teams.find(team=>team.name===pair.away).id;
+        fixture.elements.stage.value='Playoff';
+        fixture.elements.starts.focus();
+      };
+    }
   }
   function renderMatch() {
     const m=match;
