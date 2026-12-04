@@ -799,6 +799,10 @@ function startTournamentOverview() {
         else if(m.status==='Official')node.append(make('strong',m.result?.kind||'Official result'));
         else node.append(make('strong',m.status==='Provisional'?'Awaiting result approval':m.status));
         return node;
+      }) : data.semifinalPreview?.length ? data.semifinalPreview.map((match,index)=>{
+        const node=card('Suggested semi-final '+(index+1));
+        node.append(make('p',pairing(match)),make('p','Pending committee scheduling.'));
+        return node;
       }) : [make('p','Playoff fixtures will appear here once the committee publishes them.')]));
 
       const cards=[['Orange Cap','batting','runs'],['Purple Cap','bowling','wickets']].map(([title,key,stat])=>{
