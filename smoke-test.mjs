@@ -4,7 +4,8 @@ import {randomUUID} from 'node:crypto';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {Script} from 'node:vm';
+import {Script,runInNewContext} from 'node:vm';
+import {startMatchUi} from './match-ui.mjs';
 import worker from './worker.mjs';
 import {page} from './page.mjs';
 import {GET} from './api/tdcds.js';
@@ -43,6 +44,53 @@ async function call(path,user,body,status=200) {
   const result=await response.json();
   assert.equal(response.status,status,JSON.stringify(result));
   return result;
+}
+
+async function testScorerReconnect() {
+  const queued={id:'fixture',version:4,op:'saved-delivery-id',action:'ball',bat:1};
+  const storage=new Map([['tdcds-pending-score',JSON.stringify(queued)]]);
+  const posts=[], listeners=new Map(), elements=new Map();
+  const element=key=>{
+    if(!elements.has(key)) elements.set(key,{
+      addEventListener(){},querySelector:selector=>key==='#match-recovery'?element(selector):null
+    });
+    return elements.get(key);
+  };
+  const navigator={onLine:false};
+  let canScore=true;
+  const response=data=>({ok:true,json:async()=>data});
+  runInNewContext('('+startMatchUi.toString()+')(()=>{})',{
+    URL,location:{pathname:'/portal',origin:host},navigator,
+    document:{querySelector:element},
+    window:{addEventListener:(event,callback)=>listeners.set(event,callback)},
+    sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
+    fetch:async(url,options)=>{
+      if(options?.method==='POST') {
+        posts.push(JSON.parse(options.body));
+        if(posts.length===1) throw Error('Response lost after saving');
+        return response({ok:true,version:5});
+      }
+      return response(url.searchParams.has('id')
+        ? {canScore,status:'Provisional',score:{status:'Provisional',starts:'2027-02-27T03:30:00Z',innings:[]}}
+        : {admin:false,matches:[{id:'fixture',starts:'2027-02-27T03:30:00Z'}]});
+    }
+  });
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(posts.length,0);
+  assert.equal(element('#match-recovery').hidden,false);
+  navigator.onLine=true;
+  canScore=false;
+  await listeners.get('online')();
+  assert.equal(posts.length,0);
+  canScore=true;
+  await listeners.get('online')();
+  assert.deepEqual(posts,[queued]);
+  assert.deepEqual(JSON.parse(storage.get('tdcds-pending-score')),queued);
+  await listeners.get('online')();
+  assert.deepEqual(posts,[queued,queued]);
+  assert.equal(storage.has('tdcds-pending-score'),false);
+  assert.equal(element('#match-recovery').hidden,true);
+  assert.equal(element('#match-notice').textContent,'Saved.');
 }
 
 async function run() {
@@ -273,4 +321,4 @@ async function run() {
   assert.deepEqual(ranks[0].rows.map(r=>r.rank),[1,1,1]);
   console.log('Verified registration access, legacy squads, fixture setup, playing XI, scorer authorization, retry idempotency, corrections, provisional and official results, standings, and public data privacy.');
 }
-try {await run();} finally {rmSync(temp,{recursive:true});}
+try {await testScorerReconnect(); await run();} finally {rmSync(temp,{recursive:true});}
