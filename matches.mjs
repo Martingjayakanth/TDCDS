@@ -4,6 +4,11 @@ const matchSelect = `SELECT m.*,h.name AS home_name,a.name AS away_name,h.owner 
   FROM matches m JOIN teams h ON h.id=m.home JOIN teams a ON a.id=m.away`;
 const goodDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) &&
   Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;
+function fixtureStart(starts) {
+  need(typeof starts==='string' && /^2027-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(starts) && goodDate(starts.slice(0,10)) &&
+          Number.isFinite(Date.parse(starts+'+05:30')) && starts.slice(0,10)>='2027-02-27' && starts.slice(0,10)<='2027-04-04','Set the fixture between 27 February and 4 April 2027.');
+  return new Date(starts+'+05:30').toISOString();
+}
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const rulesFor = async q => JSON.parse((await q('SELECT settings FROM season_rules WHERE id=1').first())?.settings || 'null');
 const unpack = row => ({...row,state:JSON.parse(row.state)});
@@ -143,13 +148,12 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
         const venue = typeof body.venue==='string' ? body.venue.trim() : '';
         const scorer = typeof body.scorer==='string' ? body.scorer.trim().toLowerCase() : '';
         need(typeof home==='string' && typeof away==='string' && home!==away && ['Group','Playoff'].includes(stage),'Select two different teams and a stage.');
-        need(typeof starts==='string' && /^2027-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(starts) && goodDate(starts.slice(0,10)) &&
-          Number.isFinite(Date.parse(starts+'+05:30')) && starts.slice(0,10)>='2027-02-27' && starts.slice(0,10)<='2027-04-04','Set the fixture between 27 February and 4 April 2027.');
+        const scheduledStart = fixtureStart(starts);
         need(venue.length>0 && venue.length<=120 && scorer.length<=254 && emailPattern.test(scorer),'Enter a venue and scorer email.');
         const result = await q(`INSERT INTO matches(id,home,away,starts,venue,stage,scorer)
           SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM entries WHERE team IN (?,?) AND state='Approved')=2
           AND (?='Playoff' OR EXISTS(SELECT 1 FROM team_groups h JOIN team_groups a ON a.group_name=h.group_name WHERE h.team=? AND a.team=?))`,
-          crypto.randomUUID(),home,away,new Date(starts+'+05:30').toISOString(),venue,stage,scorer,home,away,stage,home,away).run();
+          crypto.randomUUID(),home,away,scheduledStart,venue,stage,scorer,home,away,stage,home,away).run();
         need(result.meta.changes,'Choose two approved teams in the same group for a group fixture.',409);
       }
       return reply({ok:true});
@@ -159,10 +163,10 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
     need(row,'Match not found.',404);
     const {home,away,state} = unpack(row);
     const canScore = email && email===row.scorer;
-    let {status,scorer} = row;
+    let {status,scorer,starts,venue} = row;
     const owner = body.team===home ? row.home_owner : body.team===away ? row.away_owner : null;
     if (action==='lineup') need(owner===user,'You must manage this team.',403);
-    else if (['approve','reopen','assign'].includes(action)) need(admin,'Committee access is required.',403);
+    else if (['approve','reopen','assign','reschedule'].includes(action)) need(admin,'Committee access is required.',403);
     else need(canScore,'Only the assigned scorer can record this match.',403);
     const operation = JSON.stringify([user,body.op]);
     if ((state.operations || []).includes(operation)) return reply({ok:true,version:row.version});
@@ -170,7 +174,12 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
     const rules = await rulesFor(q);
     state.lineups ||= {};
     state.events ||= [];
-    if (action==='assign') {
+    if (action==='reschedule') {
+      need(status==='Scheduled' && !state.toss,'A match can only be rescheduled before the toss.',409);
+      starts=fixtureStart(body.starts);
+      venue=typeof body.venue==='string' ? body.venue.trim() : '';
+      need(venue.length>0 && venue.length<=120,'Enter a valid venue.');
+    } else if (action==='assign') {
       const value = typeof body.scorer==='string' ? body.scorer.trim().toLowerCase() : '';
       need(value.length<=254 && emailPattern.test(value),'Enter a valid scorer email.');
       need(status!=='Official','An official match is locked.',409);
@@ -235,8 +244,8 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
       scoreMatch(state,home,away);
     }
     state.operations=[...(state.operations || []),operation];
-    const result = await q('UPDATE matches SET scorer=?,status=?,state=?,version=version+1 WHERE id=? AND version=?',
-      scorer,status,JSON.stringify(state),row.id,row.version).run();
+    const result = await q('UPDATE matches SET scorer=?,status=?,state=?,starts=?,venue=?,version=version+1 WHERE id=? AND version=?',
+      scorer,status,JSON.stringify(state),starts,venue,row.id,row.version).run();
     need(result.meta.changes,'The match changed before your update was saved. Refresh and retry.',409);
     return reply({ok:true,version:row.version+1});
   } catch (error) {
