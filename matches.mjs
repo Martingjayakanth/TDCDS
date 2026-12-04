@@ -112,10 +112,15 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
       const ownerScope = admin ? '' : ' WHERE (h.owner=? OR a.owner=? OR m.scorer=?)';
       const rows = await all(matchSelect+ownerScope+' ORDER BY m.starts',...(admin ? [] : [user,user,email]));
       const id = url.searchParams.get('id');
-      if (!id) return reply({
-        admin,rules,teams:admin ? await groupTeams(all) : [],
-        matches:rows.map(({id,home_name,away_name,starts,status,venue,stage})=>({id,home:home_name,away:away_name,starts,status,venue,stage}))
-      });
+      if (!id) {
+        const teams=admin ? await groupTeams(all) : [];
+        const matches=rows.map(({id,home_name,away_name,starts,status,venue,stage})=>({id,home:home_name,away:away_name,starts,status,venue,stage}));
+        if (!admin) return reply({admin,rules,teams,matches});
+        const semifinalSuggestions=semifinalPreview(tableFor(teams,rows.map(unpack),rules),rows,rules)
+          .filter(pair=>!matches.some(match=>match.stage==='Playoff' &&
+            (match.home===pair.home && match.away===pair.away || match.home===pair.away && match.away===pair.home)));
+        return reply({admin,rules,teams,matches,semifinalSuggestions});
+      }
       const row = rows.find(m=>m.id===id);
       need(row,'Match not found.',404);
       const match = unpack(row);
