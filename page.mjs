@@ -704,10 +704,12 @@ function render(data) {
     const roster=t.members.length ? '<ul class="roster-list">'+t.members.map(m=>'<li>'+esc(m.name)+(m.state==='Accepted'?'':' <span>'+esc(m.state)+'</span>')+'</li>').join('')+'</ul>' : '<p>No players registered yet.</p>';
     const status = t.state ? '<p><strong>Entry '+esc(t.state)+'</strong>  ·  Payment '+(t.paid?'verified':'awaiting verification')+'</p><p>Entry reference  ·  <code>'+esc(t.id)+'</code></p>' : '';
     const remaining=Math.max(0,11-registered);
+    const squadOptions=t.squadOptions?.length ? '<fieldset data-entry-squad><legend>Tournament squad</legend>'+
+      '<p>Select 11 to 20 approved players.</p>'+t.squadOptions.map(player=>'<label class="check"><input type="checkbox" name="squad-player" value="'+esc(player.code)+'"> '+esc(player.name)+'</label>').join('')+'</fieldset>' : '';
     let enter='';
     if (!t.state || t.state==='Declined') {
       enter=remaining ? '<p>Add '+remaining+' more '+(remaining===1?'player':'players')+' to submit a Season 05 entry.</p>'
-        : form('enter',field('Payment reference','payment','text',t.payment),'Submit Season 05 entry',t.id);
+        : form('enter',squadOptions+field('Payment reference','payment','text',t.payment),'Submit Season 05 entry',t.id);
     }
     const stylePicker=(label,name,options)=>'<label>'+label+'<select name="'+name+'" required><option value="">Select style</option>'+
       options.map(option=>'<option>'+esc(option)+'</option>').join('')+'</select></label>';
@@ -745,7 +747,12 @@ if (portal && signedIn) {
     if(!f.matches('form[data-action]')) return;
     event.preventDefault();
     const b=f.querySelector('button');
-    const data=Object.fromEntries(new FormData(f));
+    const fields=new FormData(f);
+    const data=Object.fromEntries(fields);
+    if(f.dataset.action==='enter' && f.querySelector('[data-entry-squad]')) {
+      data.players=fields.getAll('squad-player');
+      delete data['squad-player'];
+    }
     data.team=f.dataset.team;
     if(f.dataset.action==='review' && f.elements.paid) data.paid=f.elements.paid.checked;
     b.disabled=true;
