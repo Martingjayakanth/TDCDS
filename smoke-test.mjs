@@ -320,6 +320,18 @@ async function run() {
   await call('matches','scorer',payload);
   await call('matches','scorer',{...payload,op:randomUUID()},409);
   assert.equal((await detail('scorer')).score.innings[0].balls,1);
+  await act('scorer','ball',{...opening,bat:0,kind:'noball',extra:1});
+  assert.equal((await detail('scorer')).score.innings[0].freeHit,true);
+  await act('scorer','ball',{...opening,bat:0,kind:'wide',extra:1});
+  assert.equal((await detail('scorer')).score.innings[0].freeHit,true);
+  await act('scorer','ball',{...opening,bat:0,dismissed:home[0],how:'caught'},400);
+  await act('scorer','ball',{...opening,bat:0});
+  assert.equal((await detail('scorer')).score.innings[0].freeHit,false);
+  await act('scorer','undo');
+  assert.equal((await detail('scorer')).score.innings[0].freeHit,true);
+  await act('scorer','undo');
+  await act('scorer','undo');
+  assert.equal((await detail('scorer')).score.innings[0].freeHit,false);
   await act('scorer','correct',{index:1,...opening,bat:0,dismissed:home[0],how:'lbw'},400);
   await act('scorer','correct',{index:1,...opening,bat:2});
   await act('scorer','ball',{...opening,bat:0,kind:'wide',extra:1});
