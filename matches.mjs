@@ -46,7 +46,7 @@ function publicMatch(match) {
   const names = new Map(Object.values(state.lineups || {}).flat().map(p=>[p.code,p.name]));
   const side = team=>team===home ? home_name : away_name;
   const innings = score.innings.map(i=>({
-    team:side(i.batting),runs:i.runs,wickets:i.wickets,balls:i.balls,extras:i.extras,closed:i.closed,
+    team:side(i.batting),runs:i.runs,wickets:i.wickets,balls:i.balls,extras:i.extras,closed:i.closed,freeHit:!i.closed && Boolean(i.freeHit),
     batting:(state.lineups[i.batting] || []).map(p=>{
       const b = i.bat[p.code];
       return {name:p.name,figures:b ? {...b,out:b.out ? {how:b.out.how,bowler:names.get(b.out.bowler)} : null} : null};
