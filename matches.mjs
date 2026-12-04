@@ -54,9 +54,11 @@ function publicMatch(match) {
     bowling:Object.entries(i.bowl).map(([code,b])=>({name:names.get(code),...b})),
     deliveries:i.deliveries.map((d,index)=>({number:index+1,striker:names.get(d.striker),bowler:names.get(d.bowler),runs:d.bat+d.extra,extra:d.kind,dismissed:names.get(d.dismissed),how:d.how}))
   }));
-  return {id,home:home_name,away:away_name,starts,venue,stage,status,innings,
+  const superOver=stage==='Playoff' && score.result?.kind==='Tie' ? state.superOver : null;
+  const result=superOver ? {kind:'Win',winner:superOver.homeRuns>superOver.awayRuns?home:away,margin:'Super Over'} : score.result;
+  return {id,home:home_name,away:away_name,starts,venue,stage,status,innings,superOver:superOver||null,
     toss:state.toss ? {winner:side(state.toss.winner),choice:state.toss.choice} : null,
-    result:score.result ? {...score.result,winner:score.result.winner ? side(score.result.winner) : undefined} : null};
+    result:result ? {...result,winner:result.winner ? side(result.winner) : undefined} : null};
 }
 function semifinalPreview(standings,matches,rules) {
   if (!rules?.confirmed || rules.qualifiers!==2 || standings.length!==2) return [];
@@ -244,12 +246,14 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
       need(rules,'Set the tournament rules before publishing results.');
       const score=scoreMatch(state,home,away);
       need(score.result,'Complete the match before publishing.');
+      need(row.stage!=='Playoff' || score.result.kind!=='Tie' || state.superOver,'Record the Super Over before publishing a tied playoff.',409);
       need(score.result.kind==='No result' || [home,away].every(team=>compliance(state,score,team).met) || body.acknowledge===true,
         'Acknowledge the over-40 participation flag before publishing.');
       status='Official';
     } else if (action==='reopen') {
       need(status==='Provisional','Only a provisional result can be returned for corrections.',409);
       delete state.noResult;
+      delete state.superOver;
       status=state.toss?'Live':'Scheduled';
     } else if (action==='toss') {
       need(status==='Scheduled' && !state.toss,'The toss is already recorded.',409);
@@ -262,8 +266,14 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
       status='Live';
     } else if (action==='submit') {
       need(['Live','Scheduled'].includes(status),'This result is already submitted.',409);
-      if (body.noResult===true) state.noResult=true;
-      need(scoreMatch(state,home,away).result || state.noResult,'Finish both innings or select no result.');
+      const result=scoreMatch(state,home,away).result;
+      if(row.stage==='Playoff' && result?.kind==='Tie') {
+        const {homeRuns,awayRuns}=body;
+        need([homeRuns,awayRuns].every(runs=>Number.isSafeInteger(runs) && runs>=0) && homeRuns!==awayRuns,
+          'Record different Super Over totals before submitting a tied playoff.');
+        state.superOver={homeRuns,awayRuns};
+      } else if (body.noResult===true) state.noResult=true;
+      need(result || state.noResult,'Finish both innings or select no result.');
       status='Provisional';
     } else {
       need(status==='Live','The match must be live to edit deliveries.',409);
