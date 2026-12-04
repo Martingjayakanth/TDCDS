@@ -212,7 +212,10 @@ export function startMatchUi(downloadCsv) {
       const b=available.some(([id])=>id===p?.partner&&id!==a)?p.partner:available.find(([id])=>id!==a)?.[0];
       const swap=p && ((p.bat + p.extra - (['wide','noball'].includes(p.kind)?1:0))%2===1)!==Boolean(nextOver);
       const extra=[['none','None'],['wide','Wide'],['noball','No-ball'],['bye','Bye'],['legbye','Leg-bye']];
-      const dismissals=['bowled','caught','run out','stumped','hit wicket','obstructing the field','hit the ball twice'];
+      const freeHit=correction===null && last?.freeHit;
+      const dismissals=freeHit ? ['run out','obstructing the field','hit the ball twice']
+        : ['bowled','caught','run out','stumped','hit wicket','obstructing the field','hit the ball twice'];
+      if(freeHit) html+='<p class="notice" role="status"><strong>Free hit</strong> · A wide or another no-ball carries it forward.</p>';
       html+=form(correction===null?'ball':'correct',
         (correction===null?'':'<input type="hidden" name="index" value="'+correction+'">')+
         (correction===null?'<fieldset style="border:0;padding:0;margin:0 0 1rem"><legend>Quick scoring</legend><p>Tap a run to save the ball. For extras or wickets, complete the details and save.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:8px">'+
