@@ -4,6 +4,12 @@ const matchSelect = `SELECT m.*,h.name AS home_name,a.name AS away_name,h.owner 
   FROM matches m JOIN teams h ON h.id=m.home JOIN teams a ON a.id=m.away`;
 const goodDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) &&
   Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;
+async function checkFixtureSlot(q,{id='',home,away,starts,venue,scorer}) {
+  const clash=await q(`SELECT id FROM matches WHERE id<>? AND starts=? AND
+    (home IN (?,?) OR away IN (?,?) OR lower(trim(venue))=lower(?) OR lower(trim(scorer))=?) LIMIT 1`,
+    id,starts,home,away,home,away,venue.trim(),scorer.trim().toLowerCase()).first();
+  need(!clash,'A team, venue or scorer already has a fixture at this start time.',409);
+}
 function fixtureStart(starts) {
   need(typeof starts==='string' && /^2027-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(starts) && goodDate(starts.slice(0,10)) &&
           Number.isFinite(Date.parse(starts+'+05:30')) && starts.slice(0,10)>='2027-02-27' && starts.slice(0,10)<='2027-04-04','Set the fixture between 27 February and 4 April 2027.');
@@ -180,6 +186,7 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
         need(typeof home==='string' && typeof away==='string' && home!==away && ['Group','Playoff'].includes(stage),'Select two different teams and a stage.');
         const scheduledStart = fixtureStart(starts);
         need(venue.length>0 && venue.length<=120 && scorer.length<=254 && emailPattern.test(scorer),'Enter a venue and scorer email.');
+        await checkFixtureSlot(q,{home,away,starts:scheduledStart,venue,scorer});
         const result = await q(`INSERT INTO matches(id,home,away,starts,venue,stage,scorer)
           SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM entries WHERE team IN (?,?) AND state='Approved')=2
           AND (?='Playoff' OR EXISTS(SELECT 1 FROM team_groups h JOIN team_groups a ON a.group_name=h.group_name WHERE h.team=? AND a.team=?))`,
@@ -209,10 +216,12 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
       starts=fixtureStart(body.starts);
       venue=typeof body.venue==='string' ? body.venue.trim() : '';
       need(venue.length>0 && venue.length<=120,'Enter a valid venue.');
+      await checkFixtureSlot(q,{id:row.id,home,away,starts,venue,scorer});
     } else if (action==='assign') {
       const value = typeof body.scorer==='string' ? body.scorer.trim().toLowerCase() : '';
       need(value.length<=254 && emailPattern.test(value),'Enter a valid scorer email.');
       need(status!=='Official','An official match is locked.',409);
+      if (value!==scorer) await checkFixtureSlot(q,{id:row.id,home,away,starts,venue,scorer:value});
       scorer=value;
     } else if (action==='lineup') {
       need(status==='Scheduled' && !state.toss,'The playing XI is locked after the toss.',409);
