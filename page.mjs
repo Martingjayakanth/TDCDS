@@ -293,6 +293,9 @@ summary:focus-visible{outline:3px solid #bd8224;outline-offset:3px}
   .erp-nav a{white-space:nowrap}
   .erp-topbar{min-height:3.65rem}
 }
+
+.club-notice-message{white-space:pre-wrap;overflow-wrap:anywhere}
+#notices textarea{display:block;width:100%;font:inherit;padding:.6rem;border:1px solid var(--line);border-radius:.4rem;resize:vertical}
 </style></head><body>
 ${authUi.admin ? '' : `<header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="80" height="80"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links site-links" aria-label="Main navigation"><a href="/">Home</a><a href="/about.html">About</a><details class="tournament-menu">
   <summary>Tournaments</summary>
@@ -379,6 +382,7 @@ ${authUi.admin && signedIn ? `<aside class="erp-sidebar">
   <div class="erp-brand"><img class="crest" src="/tdcds-crest.jpg" alt="" width="48" height="48"><strong>TDCDS ERP</strong></div>
   <nav class="erp-nav" aria-label="ERP workspace">
     <a href="#overview" data-erp-link>Overview</a>
+    <a href="#notices" data-erp-link>Club notices</a>
     <a href="#approvals" data-erp-link>Tournament approvals</a>
     <a href="#registrations" data-erp-link>Clubs &amp; players</a>
     <a href="#setup" data-erp-link>Tournament setup</a>
@@ -507,6 +511,13 @@ if(adminPage && signedIn) {
   showErpPanel();
   window.addEventListener('hashchange',showErpPanel);
 }
+function renderNotices(notices,admin=false) {
+  const date=new Intl.DateTimeFormat('en-LK',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Colombo'});
+  return notices.map(notice=>card('<h3>'+esc(notice.title)+'</h3><p>'+esc(date.format(new Date(notice.published_at)))+'</p>'+
+    '<p class="club-notice-message">'+esc(notice.message)+'</p>'+
+    (admin?form('review','<input type="hidden" name="kind" value="notice"><input type="hidden" name="intent" value="archive">'+
+    '<input type="hidden" name="notice" value="'+esc(notice.id)+'">','Archive notice'):''))).join('');
+}
 function renderAdmin(data) {
   const review = data.entries.map(e=>{
     const roster=JSON.parse(e.squad);
@@ -532,7 +543,12 @@ function renderAdmin(data) {
     metric('Clubs awaiting approval',data.clubs.filter(club=>club.club_status==='Pending').length,'registrations')+
     metric('Players awaiting approval',data.clubs.reduce((sum,club)=>sum+Number(club.pending_count || 0),0),'registrations')+
     metric('Payments awaiting verification',data.entries.filter(entry=>entry.state==='Pending' && !entry.paid).length,'approvals');
-  workspace.innerHTML='<section id="overview" data-erp-panel hidden><h2>Overview</h2><div class="erp-metrics">'+metrics+'</div></section>'+
+  const noticeForm=form('review','<input type="hidden" name="kind" value="notice"><input type="hidden" name="intent" value="publish">'+
+    field('Title','title','text','',120)+'<label>Message<textarea name="message" rows="5" maxlength="1200" required></textarea></label>','Publish to Club Portal');
+  const notices=renderNotices(data.notices || [],true);
+  workspace.innerHTML='<section id="notices" data-erp-panel hidden><h2>Club notices</h2>'+card(noticeForm)+
+    '<h3>Published notices</h3>'+(notices||'<p>No notices published.</p>')+'</section>'+
+    '<section id="overview" data-erp-panel hidden><h2>Overview</h2><div class="erp-metrics">'+metrics+'</div></section>'+
     '<section id="approvals" data-erp-panel hidden><h2>Tournament approvals</h2>'+
       (review?filters+'<div class="grid">'+review+'</div>':card('No tournament entries have been submitted.'))+'</section>'+
     '<section id="registrations" data-erp-panel hidden><h2>Clubs &amp; players</h2>'+
@@ -712,6 +728,7 @@ function render(data) {
   }).join('');
   document.querySelector('#workspace').innerHTML='<section id="club-rosters"><h2>Club rosters</h2><p><a href="/clubs.html">Register a club</a></p>'+
     (teams?'<p>Season 05 entry requires at least 11 approved players and a payment reference for the LKR 20,000 team entry fee. Contact the committee for payment instructions.</p><div class="grid">'+teams+'</div>':'<p>Register your club to add players.</p>')+'</section>'+
+    section('Club notices',renderNotices(data.notices || []) || '<p>No notices published.</p>')+
     (invites?section('Existing team invitations',invites):'');
 }
 if (portal && signedIn) {
