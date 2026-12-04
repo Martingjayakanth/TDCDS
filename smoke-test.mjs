@@ -53,7 +53,7 @@ async function run() {
   id TEXT PRIMARY KEY,
   team TEXT NOT NULL,
   player TEXT NOT NULL,
-  event TEXT NOT NULL CHECK (event IN ('Submitted','Resubmitted','Approved','Declined')),
+  event TEXT NOT NULL CHECK (event IN ('Submitted','Resubmitted','Approved','Declined','Transferred out','Transferred in')),
   actor TEXT NOT NULL,
   recorded_at TEXT NOT NULL,
   FOREIGN KEY (team, player) REFERENCES members(team, player)
@@ -162,6 +162,20 @@ async function run() {
   assert.deepEqual(Buffer.from(await photoResponse.arrayBuffer()),Buffer.from(registration.photo.split(',')[1],'base64'));
   await call('players?photo='+registered.id+'&club=Home',null,undefined,404);
   assert.deepEqual((await call('portal','clubowner')).teams[0].members,[{name:'New Player',state:'Accepted'}]);
+  await call('team','receivingowner',{name:'Receiving XI'});
+  const destination=(await call('portal','receivingowner')).teams[0].id;
+  const transfer={kind:'transfer',team:club.id,player:registered.id,destination};
+  await call('review','clubowner',transfer,403);
+  await call('review','admin',transfer,409);
+  await call('review','admin',{kind:'club',team:destination,state:'Approved'});
+  await call('review','admin',{...transfer,destination:'Home'},409);
+  await call('review','admin',transfer);
+  assert.equal((await call(rosterQuery,'admin')).players[0].state,'Transferred');
+  const incoming=await call('admin?club='+destination+'&player='+registered.id,'admin');
+  assert.equal(incoming.nic,'TEST123456');
+  assert.equal(incoming.history[0].event,'Transferred in');
+  assert.equal((await call(detailQuery,'admin')).history[0].event,'Transferred out');
+  assert.deepEqual((await call('players')).filter(player=>player.name==='New Player').map(player=>player.team),['Receiving XI']);
   await call('matches',null,undefined,401);
   await call('matches','manager1',{action:'group',team:'Home',group:'A'},403);
   await call('matches','admin',{action:'rules',cutoff:'2027-02-27',win:3,tie:1,loss:0,noResult:1,tieBreak:'Net run rate',qualifiers:1,confirmed:true});
