@@ -313,12 +313,14 @@ async function run() {
   await act('manager1','lineup',{team:'Home',players:home.slice(0,11)},409);
   await act('scorer','innings');
   const opening={striker:home[0],partner:home[1],bowler:away[0],bat:1,extra:0,kind:'none'};
+  await act('scorer','ball',{...opening,bat:0,dismissed:home[0],how:'lbw'},400);
   const version=(await detail('scorer')).version;
   const payload={id,version,op:randomUUID(),action:'ball',...opening};
   await call('matches','scorer',payload);
   await call('matches','scorer',payload);
   await call('matches','scorer',{...payload,op:randomUUID()},409);
   assert.equal((await detail('scorer')).score.innings[0].balls,1);
+  await act('scorer','correct',{index:1,...opening,bat:0,dismissed:home[0],how:'lbw'},400);
   await act('scorer','correct',{index:1,...opening,bat:2});
   await act('scorer','ball',{...opening,bat:0,kind:'wide',extra:1});
   assert.equal((await detail('scorer')).score.innings[0].runs,3);
