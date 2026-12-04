@@ -512,50 +512,83 @@ function renderAdmin(data) {
     const roster=JSON.parse(e.squad);
     const list='<details><summary>Submitted squad  ·  '+roster.length+' players</summary><ul>'+roster.map(p=>'<li>'+esc(p.name)+'  ·  '+esc(p.dob)+'</li>').join('')+'</ul></details>';
     const select='<label>Entry decision<select name="state">'+['Pending','Approved','Declined'].map(s=>'<option'+(s===e.state?' selected':'')+'>'+s+'</option>').join('')+'</select></label>';
-    return '<article class="card admin-entry" data-state="'+esc(e.state)+'"><div class="roster-heading"><h3>'+esc(e.name)+'</h3><span class="tag">'+esc(e.state)+'</span></div>'+
+    return '<article class="card admin-entry" data-state="'+esc(e.state)+'" data-entry-name="'+esc(e.name)+'" data-paid="'+(e.paid?'yes':'no')+'"><div class="roster-heading"><h3>'+esc(e.name)+'</h3><span class="tag">'+esc(e.state)+'</span></div>'+
       '<p>Payment reference · '+esc(e.payment)+'</p>'+list+form('review','<label class="check"><input name="paid" type="checkbox" '+(e.paid?'checked':'')+'> Payment verified</label>'+select,'Save decision',e.id)+'</article>';
   }).join('');
-  const clubs=data.clubs.map(club=>'<details class="card admin-club" data-club="'+esc(club.id)+'" data-pending="'+esc(club.pending_count)+'"><summary><strong>'+esc(club.name)+'</strong> · '+esc(club.player_count)+' approved'+(Number(club.pending_count)?' · '+esc(club.pending_count)+' pending':'')+' <span class="tag">'+esc(club.club_status)+'</span></summary>'+
+  const clubs=data.clubs.map(club=>'<details class="card admin-club" data-club="'+esc(club.id)+'" data-pending="'+esc(club.pending_count)+'" data-club-name="'+esc(club.name)+'" data-club-status="'+esc(club.club_status)+'"><summary><strong>'+esc(club.name)+'</strong> · '+esc(club.player_count)+' approved'+(Number(club.pending_count)?' · '+esc(club.pending_count)+' pending':'')+' <span class="tag">'+esc(club.club_status)+'</span></summary>'+
     form('review','<input type="hidden" name="kind" value="club"><label>Club decision<select name="state">'+
       ['Pending','Approved','Declined'].map(state=>'<option'+(state===club.club_status?' selected':'')+'>'+state+'</option>').join('')+
       '</select></label>','Save club decision',club.id)+'<div class="admin-detail-body"></div></details>').join('');
-  const filters='<label>Filter by status<select id="entry-status"><option value="">All entries</option><option>Pending</option><option>Approved</option><option>Declined</option></select></label><p id="entry-filter-count" role="status"></p>';
+  const filters='<div class="registration-fields"><label>Club name<input id="entry-name" type="search"></label><label>Payment<select id="entry-payment"><option value="">All payments</option><option value="no">Awaiting verification</option><option value="yes">Verified</option></select></label><label>Filter by status<select id="entry-status"><option value="">All entries</option><option>Pending</option><option>Approved</option><option>Declined</option></select></label></div><p id="entry-filter-count" role="status"></p><button type="button" class="muted" id="entry-export">Download filtered entries (CSV)</button>';
   const workspace=document.querySelector('#workspace');
-  const previousStatus=workspace.querySelector('#entry-status')?.value || '';
+  const priorFilters=new Map(['entry-status','entry-name','entry-payment','club-name','club-status','pending-player-clubs']
+    .map(id=>[id,workspace.querySelector('#'+id)]).filter(([,field])=>field)
+    .map(([id,field])=>[id,field.type==='checkbox'?field.checked:field.value]));
   const metric=(label,count,href)=>'<a class="card erp-metric" href="#'+href+'"><span>'+label+'</span><strong>'+count+'</strong></a>';
   const metrics=metric('Registered clubs',data.clubs.length,'registrations')+
     metric('Registered players',data.clubs.reduce((sum,club)=>sum+Number(club.player_count),0),'registrations')+
     metric('Pending approvals',data.entries.filter(entry=>entry.state==='Pending').length,'approvals')+
-    metric('Approved entries',data.entries.filter(entry=>entry.state==='Approved').length,'approvals');
+    metric('Approved entries',data.entries.filter(entry=>entry.state==='Approved').length,'approvals')+
+    metric('Clubs awaiting approval',data.clubs.filter(club=>club.club_status==='Pending').length,'registrations')+
+    metric('Players awaiting approval',data.clubs.reduce((sum,club)=>sum+Number(club.pending_count || 0),0),'registrations')+
+    metric('Payments awaiting verification',data.entries.filter(entry=>entry.state==='Pending' && !entry.paid).length,'approvals');
   workspace.innerHTML='<section id="overview" data-erp-panel hidden><h2>Overview</h2><div class="erp-metrics">'+metrics+'</div></section>'+
     '<section id="approvals" data-erp-panel hidden><h2>Tournament approvals</h2>'+
       (review?filters+'<div class="grid">'+review+'</div>':card('No tournament entries have been submitted.'))+'</section>'+
     '<section id="registrations" data-erp-panel hidden><h2>Clubs &amp; players</h2>'+
-      (clubs?'<label class="check"><input type="checkbox" id="pending-player-clubs"> Show clubs with pending players only</label><p id="pending-player-count" role="status"></p><div class="grid">'+clubs+'</div>':card('No clubs have registered yet.'))+'</section>';
+      (clubs?'<div class="registration-fields"><label>Club name<input id="club-name" type="search"></label><label>Club status<select id="club-status"><option value="">All statuses</option><option>Pending</option><option>Approved</option><option>Declined</option></select></label><label class="check"><input type="checkbox" id="pending-player-clubs"> Show clubs with pending players only</label></div><p id="pending-player-count" role="status"></p><div class="grid">'+clubs+'</div>':card('No clubs have registered yet.'))+'</section>';
   showErpPanel();
+  for(const [id,value] of priorFilters){
+    const field=workspace.querySelector('#'+id);
+    if(!field) continue;
+    if(field.type==='checkbox') field.checked=value;
+    else field.value=value;
+  }
   const status=workspace.querySelector('#entry-status');
   if(status) {
+    const name=workspace.querySelector('#entry-name');
+    const payment=workspace.querySelector('#entry-payment');
+    const exportButton=workspace.querySelector('#entry-export');
+    const cards=[...workspace.querySelectorAll('.admin-entry')];
     const filter=()=>{
+      const term=name.value.trim().toLowerCase();
       let shown=0;
-      for(const entry of workspace.querySelectorAll('.admin-entry')){
-        entry.hidden=Boolean(status.value && entry.dataset.state!==status.value);
+      for(const entry of cards){
+        entry.hidden=!(entry.dataset.entryName.toLowerCase().includes(term) &&
+          (!status.value || entry.dataset.state===status.value) && (!payment.value || entry.dataset.paid===payment.value));
         if(!entry.hidden) shown++;
       }
       workspace.querySelector('#entry-filter-count').textContent=shown===1?'1 entry':shown+' entries';
+      exportButton.disabled=!shown;
     };
-    status.value=previousStatus;
-    status.addEventListener('change',filter);
+    name.addEventListener('input',filter);
+    for(const field of [status,payment]) field.addEventListener('change',filter);
+    exportButton.onclick=()=>{
+      const rows=data.entries.filter((entry,index)=>!cards[index].hidden)
+        .map(entry=>[entry.name,entry.state,entry.paid?'Verified':'Awaiting verification',JSON.parse(entry.squad).length]);
+      if(rows.length) downloadCsv('season-05-entries.csv',[['Club','Entry status','Payment status','Squad size'],...rows]);
+    };
     filter();
   }
   const pendingFilter=workspace.querySelector('#pending-player-clubs');
-  if(pendingFilter) pendingFilter.addEventListener('change',()=>{
-    let shown=0;
-    for(const club of workspace.querySelectorAll('.admin-club')) {
-      club.hidden=pendingFilter.checked && Number(club.dataset.pending)===0;
-      if(!club.hidden) shown++;
-    }
-    workspace.querySelector('#pending-player-count').textContent=shown ? shown+(shown===1?' club':' clubs') : 'No clubs have pending player reviews.';
-  });
+  if(pendingFilter) {
+    const clubName=workspace.querySelector('#club-name'),clubStatus=workspace.querySelector('#club-status');
+    const filter=()=>{
+      const term=clubName.value.trim().toLowerCase();
+      let shown=0;
+      for(const club of workspace.querySelectorAll('.admin-club')) {
+        club.hidden=!(club.dataset.clubName.toLowerCase().includes(term) &&
+          (!clubStatus.value || club.dataset.clubStatus===clubStatus.value) &&
+          (!pendingFilter.checked || Number(club.dataset.pending)>0));
+        if(!club.hidden) shown++;
+      }
+      workspace.querySelector('#pending-player-count').textContent=shown ? shown+(shown===1?' club':' clubs') : 'No clubs match these filters.';
+    };
+    clubName.addEventListener('input',filter);
+    clubStatus.addEventListener('change',filter);
+    pendingFilter.addEventListener('change',filter);
+    filter();
+  }
   for(const club of workspace.querySelectorAll('.admin-club')) {
     const query=new URLSearchParams({club:club.dataset.club});
     lazyAdminDetails(club,async content=>{
