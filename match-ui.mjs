@@ -22,7 +22,7 @@ export function startMatchUi(downloadCsv) {
   };
   function summary(match) {
     const score = match.innings.map(i=>'<p><strong>'+escape(i.team)+' '+i.runs+'/'+i.wickets+'</strong>  ·  '+overs(i.balls)+' overs</p>').join('');
-    const result=match.result ? match.result.kind==='Win' ? escape(match.result.winner)+' won by '+escape(match.result.margin) : escape(match.result.kind) : '';
+    const result=match.superOver ? escape(match.result.winner)+' won the Super Over ('+escape(match.home)+' '+match.superOver.homeRuns+', '+escape(match.away)+' '+match.superOver.awayRuns+')' : match.result ? match.result.kind==='Win' ? escape(match.result.winner)+' won by '+escape(match.result.margin) : escape(match.result.kind) : '';
     return '<span class="tag">'+escape(match.status)+'  ·  '+escape(match.stage)+'</span><h3>'+escape(match.home)+' vs '+escape(match.away)+'</h3><p>'+escape(date(match.starts))+' SLST  ·  '+escape(match.venue)+'</p>'+score+(result?'<p><strong>'+result+'</strong></p>':'');
   }
   function scorecard(match) {
@@ -234,7 +234,11 @@ export function startMatchUi(downloadCsv) {
     if (innings.length===1 && !last.closed && last.balls>0) html+=form('close','','End first innings early');
     if (m.events.length) html+=form('undo','','Undo last scoring event');
     if (m.canRedo) html+=form('redo','','Redo last undone event');
-    if (m.score.result) html+=form('submit','','Submit provisional result');
+    if (m.score.stage==='Playoff' && m.score.result?.kind==='Tie') {
+      html+=form('submit','<p>Enter the totals from the completed Super Over. If it was tied, record the totals from the deciding Super Over.</p>'+
+        field(escape(m.score.home)+' Super Over runs','homeRuns','number','','min="0" step="1"')+
+        field(escape(m.score.away)+' Super Over runs','awayRuns','number','','min="0" step="1"'),'Submit provisional result');
+    } else if (m.score.result) html+=form('submit','','Submit provisional result');
     else html+=form('submit','<input type="hidden" name="noResult" value="true">','Submit as no result');
     return html;
   }
@@ -282,7 +286,13 @@ export function startMatchUi(downloadCsv) {
         if(payload.index!==undefined) payload.index=Number(payload.index);
       }
       if(payload.action==='approve') payload.acknowledge=formData.has('acknowledge');
-      if(payload.action==='submit') payload.noResult=payload.noResult==='true';
+      if(payload.action==='submit') {
+        payload.noResult=payload.noResult==='true';
+        if(formData.has('homeRuns')) {
+          payload.homeRuns=Number(payload.homeRuns);
+          payload.awayRuns=Number(payload.awayRuns);
+        }
+      }
       if(['close','undo'].includes(payload.action) || payload.noResult) {
         if(!confirm(f.querySelector('button').textContent+'?')) return;
       }
