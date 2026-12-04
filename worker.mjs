@@ -99,7 +99,8 @@ export default {
             COUNT(CASE WHEN m.state='Pending' THEN 1 END) AS pending_count
             FROM teams t LEFT JOIN members m ON m.team=t.id GROUP BY t.id,t.name,t.club_status ORDER BY t.name`);
           const entries = await all('SELECT t.id,t.name,e.state,e.paid,e.payment,e.squad FROM entries e JOIN teams t ON t.id=e.team ORDER BY t.name');
-          return reply({clubs,entries});
+          const notices=await all('SELECT id,title,message,published_at FROM club_notices WHERE archived_at IS NULL ORDER BY published_at DESC,id DESC');
+          return reply({clubs,entries,notices});
         }
         if (path !== '/api/portal') return fail('Page not found.', 404);
         const teams = await all('SELECT t.*,e.state,e.paid,e.payment FROM teams t LEFT JOIN entries e ON e.team=t.id WHERE t.owner=? ORDER BY t.name', user);
@@ -107,7 +108,8 @@ export default {
           team.members = await all('SELECT p.name,m.state FROM members m JOIN players p ON p.id=m.player WHERE m.team=? ORDER BY p.name', team.id);
         }
         const memberships = await all('SELECT t.id,t.name,m.state FROM members m JOIN teams t ON t.id=m.team WHERE m.player=? ORDER BY t.name', user);
-        return reply({teams, memberships});
+        const notices=await all('SELECT title,message,published_at FROM club_notices WHERE archived_at IS NULL ORDER BY published_at DESC,id DESC');
+        return reply({teams,memberships,notices});
       }
       if (request.method !== 'POST') return fail('Method not allowed.', 405);
       if (request.headers.get('origin') !== url.origin || !request.headers.get('content-type')?.startsWith('application/json')) return fail('Request origin could not be verified.', 403);
@@ -170,6 +172,19 @@ export default {
       } else if (path === '/api/review') {
         if (!admin) return fail('Committee access is required.',403);
         const state = body.state;
+        if (body.kind === 'notice') {
+          if (body.intent==='archive') {
+            const result=await q('UPDATE club_notices SET archived_at=? WHERE id=? AND archived_at IS NULL',
+              new Date().toISOString(),clean(body.notice,36)).run();
+            if(!result.meta.changes) return fail('This notice is already archived or unavailable.',409);
+          } else if (body.intent==='publish') {
+            const title=clean(body.title,120),message=clean(body.message,1200);
+            if(!title || !message) return fail('Enter a title and notice message.');
+            await q('INSERT INTO club_notices(id,title,message,published_at) VALUES (?,?,?,?)',
+              crypto.randomUUID(),title,message,new Date().toISOString()).run();
+          } else return fail('Choose a valid notice action.');
+          return reply({ok:true});
+        }
         if (body.kind === 'transfer') {
           const playerId = clean(body.player,36);
           const destination = clean(body.destination,36);
