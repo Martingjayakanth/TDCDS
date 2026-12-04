@@ -176,6 +176,30 @@ async function run() {
   assert.equal(incoming.history[0].event,'Transferred in');
   assert.equal((await call(detailQuery,'admin')).history[0].event,'Transferred out');
   assert.deepEqual((await call('players')).filter(player=>player.name==='New Player').map(player=>player.team),['Receiving XI']);
+  const entry={team:destination,payment:'TEST-PAYMENT-05'};
+  await call('enter','clubowner',entry,403);
+  await call('enter','receivingowner',{...entry,payment:''},400);
+  await call('enter','receivingowner',entry,400);
+  for(let i=0;i<10;i++) {
+    const player='EntryPlayer'+i;
+    sql('run','INSERT INTO players(id,code,name,dob) VALUES (?,?,?,?)',[player,player,player,'1980-01-01']);
+    sql('run','INSERT INTO members(team,player,state) VALUES (?,?,?)',[destination,player,i===0?'Pending':'Accepted']);
+  }
+  await call('enter','receivingowner',entry,400);
+  await call('review','admin',{kind:'player',team:destination,player:'EntryPlayer0',state:'Approved'});
+  await call('enter','receivingowner',entry);
+  await call('enter','receivingowner',entry,409);
+  assert.ok(!(await call('teams')).some(team=>team.name==='Receiving XI'));
+  const submitted=(await call('admin','admin')).entries.find(item=>item.id===destination);
+  assert.equal(submitted.state,'Pending');
+  assert.equal(submitted.payment,entry.payment);
+  assert.equal(JSON.parse(submitted.squad).length,11);
+  await call('review','receivingowner',{team:destination,state:'Approved',paid:true},403);
+  await call('review','admin',{team:destination,state:'Approved',paid:false},400);
+  await call('review','admin',{team:destination,state:'Approved',paid:true});
+  assert.ok((await call('teams')).some(team=>team.name==='Receiving XI'));
+  await call('matches','admin',{action:'group',team:destination,group:'B'});
+  assert.equal((await call('matches','admin')).teams.find(team=>team.id===destination).group_name,'B');
   await call('matches',null,undefined,401);
   await call('matches','manager1',{action:'group',team:'Home',group:'A'},403);
   await call('matches','admin',{action:'rules',cutoff:'2027-02-27',win:3,tie:1,loss:0,noResult:1,tieBreak:'Net run rate',qualifiers:1,confirmed:true});
