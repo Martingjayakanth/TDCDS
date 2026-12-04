@@ -105,7 +105,10 @@ export default {
         if (path !== '/api/portal') return fail('Page not found.', 404);
         const teams = await all('SELECT t.*,e.state,e.paid,e.payment FROM teams t LEFT JOIN entries e ON e.team=t.id WHERE t.owner=? ORDER BY t.name', user);
         for (const team of teams) {
-          team.members = await all('SELECT p.name,m.state FROM members m JOIN players p ON p.id=m.player WHERE m.team=? ORDER BY p.name', team.id);
+          const roster=await all('SELECT p.code,p.name,m.state FROM members m JOIN players p ON p.id=m.player WHERE m.team=? ORDER BY p.name',team.id);
+          team.members=roster.map(({name,state})=>({name,state}));
+          const approved=roster.filter(player=>player.state==='Accepted');
+          if (approved.length>20) team.squadOptions=approved.map(({code,name})=>({code,name}));
         }
         const memberships = await all('SELECT t.id,t.name,m.state FROM members m JOIN teams t ON t.id=m.team WHERE m.player=? ORDER BY t.name', user);
         const notices=await all('SELECT title,message,published_at FROM club_notices WHERE archived_at IS NULL ORDER BY published_at DESC,id DESC');
@@ -248,9 +251,18 @@ export default {
         } else {
           const payment = clean(body.payment,100);
           if (payment.length < 3) return fail('Enter the payment reference supplied by your committee.');
-          const squad = await all(`SELECT p.code,p.name,p.dob FROM members m JOIN players p ON p.id=m.player
+          const approved = await all(`SELECT p.code,p.name,p.dob FROM members m JOIN players p ON p.id=m.player
             WHERE m.team=? AND m.state='Accepted' ORDER BY p.name`,teamId);
-          if (squad.length < 11) return fail('Register at least 11 players before submitting the club entry.');
+          let squad=approved;
+          if (body.players!==undefined) {
+            if (!Array.isArray(body.players) || body.players.length<11 || body.players.length>20 ||
+                new Set(body.players).size!==body.players.length) return fail('Select 11 to 20 different approved players.');
+            const selected=new Set(body.players);
+            squad=approved.filter(player=>selected.has(player.code));
+            if(squad.length!==selected.size) return fail('Choose players from your approved roster.');
+          }
+          if (squad.length<11) return fail('Register at least 11 players before submitting the club entry.');
+          if (squad.length>20) return fail('Select up to 20 players for your tournament squad.');
           const result = await q(`INSERT INTO entries(team,squad,payment) VALUES (?,?,?)
             ON CONFLICT(team) DO UPDATE SET squad=excluded.squad,payment=excluded.payment,state='Pending',paid=0
             WHERE entries.state='Declined'`,teamId,JSON.stringify(squad),payment).run();
