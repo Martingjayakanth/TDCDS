@@ -52,6 +52,20 @@ function publicMatch(match) {
     toss:state.toss ? {winner:side(state.toss.winner),choice:state.toss.choice} : null,
     result:score.result ? {...score.result,winner:score.result.winner ? side(score.result.winner) : undefined} : null};
 }
+function semifinalPreview(standings,matches,rules) {
+  if (!rules?.confirmed || rules.qualifiers!==2 || standings.length!==2) return [];
+  const seeds=[];
+  for (const {rows} of standings) {
+    if (rows.length<2 || !rows[0].qualifies || !rows[1].qualifies || rows[0].rank!==1 || rows[1].rank!==2) return [];
+    const group=new Set(rows.map(row=>row.name));
+    const completed=new Set(matches.filter(match=>match.stage==='Group' && match.status==='Official' &&
+      group.has(match.home_name) && group.has(match.away_name) && match.home_name!==match.away_name)
+      .map(match=>JSON.stringify([match.home_name,match.away_name].sort())));
+    if (completed.size!==rows.length*(rows.length-1)/2) return [];
+    seeds.push(rows.slice(0,2).map(row=>row.name));
+  }
+  return [{home:seeds[0][0],away:seeds[1][1]},{home:seeds[1][0],away:seeds[0][1]}];
+}
 function tournamentLeaders(matches) {
   const totals = new Map();
   for (const match of matches) {
@@ -88,7 +102,7 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
       const players = squads.flatMap(({team,squad})=>JSON.parse(squad).map(({name})=>({name,team})))
         .sort((a,b)=>a.name.localeCompare(b.name) || a.team.localeCompare(b.team));
       const standings = tableFor(teams,matches,rules);
-      return reply({matches:matches.map(publicMatch),standings,players,leaders:tournamentLeaders(matches),rules:rules ? {
+      return reply({matches:matches.map(publicMatch),standings,players,semifinalPreview:semifinalPreview(standings,matches,rules),leaders:tournamentLeaders(matches),rules:rules ? {
         win:rules.win,loss:rules.loss,tie:rules.tie,noResult:rules.noResult,tieBreak:rules.tieBreak,
         qualifiers:rules.qualifiers,confirmed:rules.confirmed
       } : null});
