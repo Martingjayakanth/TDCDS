@@ -373,12 +373,23 @@ async function run() {
   await playoffAct('manager1','lineup',{team:'Home',players:home.slice(0,11)});
   await playoffAct('manager2','lineup',{team:'Away',players:away.slice(0,11)});
   await playoffAct('scorer','toss',{winner:'Home',choice:'Bat'});
+  const playoffState=JSON.parse(sql('first','SELECT state FROM matches WHERE id=?',[playoff.id]).state);
+  playoffState.maxOvers=1; // Use a one-over test fixture to reach a regulation tie quickly.
+  sql('run','UPDATE matches SET state=? WHERE id=?',[JSON.stringify(playoffState),playoff.id]);
   await playoffAct('scorer','innings');
   await playoffAct('scorer','ball',{...opening,bat:2});
   await playoffAct('scorer','close');
   await playoffAct('scorer','innings');
-  await playoffAct('scorer','ball',{striker:away[0],partner:away[1],bowler:home[0],bat:4,kind:'none',extra:0});
-  await playoffAct('scorer','submit');
+  for(let ball=0;ball<6;ball++) {
+    await playoffAct('scorer','ball',{striker:away[0],partner:away[1],bowler:home[0],bat:ball===0?2:0,kind:'none',extra:0});
+  }
+  const tie=(await call('matches?id='+playoff.id,'scorer')).score.result;
+  assert.equal(tie.kind,'Tie');
+  for(const fields of [{},{homeRuns:6,awayRuns:6},{homeRuns:-1,awayRuns:6}]) {
+    const match=await call('matches?id='+playoff.id,'scorer');
+    await call('matches','scorer',{id:playoff.id,version:match.version,op:randomUUID(),action:'submit',...fields},400);
+  }
+  await playoffAct('scorer','submit',{homeRuns:6,awayRuns:8});
   assert.equal((await call('match-centre')).matches.find(match=>match.id===playoff.id).status,'Provisional');
   await playoffAct('admin','approve');
   const withPlayoffs=await call('match-centre');
@@ -386,7 +397,8 @@ async function run() {
   assert.equal(final.status,'Official');
   assert.equal(final.result.winner,'Away XI');
   assert.deepEqual(withPlayoffs.standings,official.standings);
-  assert.equal(withPlayoffs.leaders.batting[0].runs,8);
+  assert.deepEqual(final.superOver,{homeRuns:6,awayRuns:8});
+  assert.equal(withPlayoffs.leaders.batting[0].runs,6);
   const publicJson=JSON.stringify(official);
   for (const value of ['1980-01-01','private-payment','@example.test','Home0']) assert(!publicJson.includes(value));
   await act('scorer','undo',{},409);
