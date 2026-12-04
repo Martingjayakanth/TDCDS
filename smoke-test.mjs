@@ -314,6 +314,36 @@ async function run() {
   assert.equal(official.standings[0].rows[0].name,'Away XI');
   assert.equal(official.standings[0].rows[0].points,3);
   assert.equal(official.standings[0].rows[0].qualifies,true);
+  assert.deepEqual(provisional.leaders.batting,[]);
+  assert.equal(official.leaders.batting[0].name,'Away Player 0');
+  assert.equal(official.leaders.batting[0].runs,4);
+  await call('matches','admin',{action:'fixture',home:'Home',away:'Away',stage:'Playoff',
+    starts:'2027-04-04T09:00',venue:'Trincomalee',scorer:'scorer@example.test'});
+  const published=await call('match-centre');
+  const playoff=published.matches.find(match=>match.stage==='Playoff');
+  assert.equal(playoff.status,'Scheduled');
+  assert.deepEqual(published.standings,official.standings);
+  const playoffAct=async (user,action,fields={})=>{
+    const match=await call('matches?id='+playoff.id,user);
+    return call('matches',user,{id:playoff.id,version:match.version,op:randomUUID(),action,...fields});
+  };
+  await playoffAct('manager1','lineup',{team:'Home',players:home.slice(0,11)});
+  await playoffAct('manager2','lineup',{team:'Away',players:away.slice(0,11)});
+  await playoffAct('scorer','toss',{winner:'Home',choice:'Bat'});
+  await playoffAct('scorer','innings');
+  await playoffAct('scorer','ball',{...opening,bat:2});
+  await playoffAct('scorer','close');
+  await playoffAct('scorer','innings');
+  await playoffAct('scorer','ball',{striker:away[0],partner:away[1],bowler:home[0],bat:4,kind:'none',extra:0});
+  await playoffAct('scorer','submit');
+  assert.equal((await call('match-centre')).matches.find(match=>match.id===playoff.id).status,'Provisional');
+  await playoffAct('admin','approve');
+  const withPlayoffs=await call('match-centre');
+  const final=withPlayoffs.matches.find(match=>match.id===playoff.id);
+  assert.equal(final.status,'Official');
+  assert.equal(final.result.winner,'Away XI');
+  assert.deepEqual(withPlayoffs.standings,official.standings);
+  assert.equal(withPlayoffs.leaders.batting[0].runs,8);
   const publicJson=JSON.stringify(official);
   for (const value of ['1980-01-01','private-payment','@example.test','Home0']) assert(!publicJson.includes(value));
   await act('scorer','undo',{},409);
