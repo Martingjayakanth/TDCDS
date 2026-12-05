@@ -849,18 +849,25 @@ function startTournamentOverview() {
       if(!recent.length)results.append(make('p','Official results will appear after approval.'));
       overview.replaceChildren(live,fixtures,results);tick();
       const playoffMatches=data.matches.filter(m=>m.stage==='Playoff');
-      playoffs.replaceChildren(...(playoffMatches.length ? playoffMatches.map(m=>{
+      const playoffCards=playoffMatches.map(m=>{
         const node=card(pairing(m));
         node.append(make('p',date.format(new Date(m.starts))+(m.venue?' · '+m.venue:'')));
-        if(m.status==='Official'&&m.result?.winner)node.append(make('strong',m.result.winner+' won'));
-        else if(m.status==='Official')node.append(make('strong',m.result?.kind||'Official result'));
-        else node.append(make('strong',m.status==='Provisional'?'Awaiting result approval':m.status));
+        if(m.status==='Official'&&m.result?.winner)node.append(make('strong',m.result.winner+(m.superOver?' won the Super Over':' won')));
+        if(m.status==='Official'&&m.superOver)node.append(make('p','Super Over · '+m.home+' '+m.superOver.homeRuns+' · '+m.away+' '+m.superOver.awayRuns));
+        if(m.status==='Official'&&!m.result?.winner)node.append(make('strong',m.result?.kind||'Official result'));
+        if(m.status!=='Official')node.append(make('strong',m.status==='Provisional'?'Awaiting result approval':m.status));
         return node;
-      }) : data.semifinalPreview?.length ? data.semifinalPreview.map((match,index)=>{
+      });
+      for(const [index,pair] of (data.semifinalPreview || []).entries()){
+        const scheduled=playoffMatches.some(m=>(m.home===pair.home && m.away===pair.away) ||
+          (m.home===pair.away && m.away===pair.home));
+        if(scheduled) continue;
         const node=card('Suggested semi-final '+(index+1));
-        node.append(make('p',pairing(match)),make('p','Pending committee scheduling.'));
-        return node;
-      }) : [make('p','Playoff fixtures will appear here once the committee publishes them.')]));
+        node.append(make('p',pairing(pair)),make('p','Pending committee scheduling.'));
+        playoffCards.push(node);
+      }
+      playoffs.replaceChildren(...(playoffCards.length ? playoffCards :
+        [make('p','Playoff fixtures will appear here once the committee publishes them.')]));
 
       const cards=[['Orange Cap','batting','runs'],['Purple Cap','bowling','wickets']].map(([title,key,stat])=>{
         const node=card(title),rows=data.leaders?.[key]||[];
