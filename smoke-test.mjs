@@ -389,7 +389,7 @@ async function run() {
     const match=await call('matches?id='+playoff.id,'scorer');
     await call('matches','scorer',{id:playoff.id,version:match.version,op:randomUUID(),action:'submit',...fields},400);
   }
-  await playoffAct('scorer','submit',{homeRuns:6,awayRuns:8});
+  await playoffAct('scorer','submit',{homeLog:'1WD 1NB 0 0 4 0 0 0',awayLog:'4 4',batsFirst:'home'});
   assert.equal((await call('match-centre')).matches.find(match=>match.id===playoff.id).status,'Provisional');
   await playoffAct('admin','approve');
   const withPlayoffs=await call('match-centre');
@@ -397,7 +397,9 @@ async function run() {
   assert.equal(final.status,'Official');
   assert.equal(final.result.winner,'Away XI');
   assert.deepEqual(withPlayoffs.standings,official.standings);
-  assert.deepEqual(final.superOver,{homeRuns:6,awayRuns:8});
+  assert.deepEqual(final.superOver,{homeRuns:6,awayRuns:8,deliveryLog:{
+    batsFirst:'home',home:['1WD','1NB','0','0','4','0','0','0'],away:['4','4']
+  }});
   assert.equal(withPlayoffs.leaders.batting[0].runs,6);
   const publicJson=JSON.stringify(official);
   for (const value of ['1980-01-01','private-payment','@example.test','Home0']) assert(!publicJson.includes(value));
