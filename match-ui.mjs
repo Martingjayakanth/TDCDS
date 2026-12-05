@@ -112,6 +112,22 @@ export function startMatchUi(downloadCsv) {
     } else {match=null;detail.innerHTML='<p>Choose a fixture to manage or score it.</p>';}
     pendingView();
   }
+  function groupFixturePlan(teams,matches) {
+    const pairKey=(home,away)=>JSON.stringify([home,away].sort());
+    const published=new Set(matches.filter(match=>match.stage==='Group').map(match=>pairKey(match.home,match.away)));
+    return ['A','B'].map(group=>{
+      const clubs=teams.filter(team=>team.group_name===group);
+      const missing=[];
+      let scheduled=0;
+      for(const [index,home] of clubs.entries()){
+        for(const away of clubs.slice(index+1)){
+          if(published.has(pairKey(home.name,away.name))) scheduled++;
+          else missing.push({home:home.name,away:away.name});
+        }
+      }
+      return {group,missing,scheduled};
+    });
+  }
   function organizer() {
     const r=catalog.rules||{};
     const teams=[['','Select a team'],...catalog.teams.map(t=>[t.id,t.name+(t.group_name?'  ·  Group '+t.group_name:'')])];
@@ -121,25 +137,40 @@ export function startMatchUi(downloadCsv) {
     const pairingButtons=suggestions.length?'<p>Suggested playoff fixtures</p><div class="actions">'+
       suggestions.map((pair,i)=>'<button type="button" class="muted" data-playoff-suggestion="'+i+'">'+
         escape(pair.label)+': '+escape(pair.home)+' vs '+escape(pair.away)+'</button>').join('')+'</div>':'';
+    const groups=groupFixturePlan(catalog.teams,catalog.matches);
+    const groupPairs=groups.flatMap(item=>item.missing);
+    const groupOptions=[['','Choose an unscheduled pairing'],...groupPairs.map((pair,index)=>[String(index),pair.home+' vs '+pair.away])];
+    const checklist='<ul>'+groups.map(item=>'<li>Group '+item.group+': '+item.scheduled+' scheduled · '+item.missing.length+' to schedule</li>').join('')+'</ul>';
+    const groupPlan=checklist+(groupPairs.length?'<div data-group-planner>'+
+      select('Unscheduled group pairing','group-pair',groupOptions,'')+
+      '<button type="button" class="muted" data-load-group-pair>Load group pairing</button></div>':'');
     controls.innerHTML='<h3>Committee setup</h3>'+grid(
       card('<h4>Tournament rules</h4>'+form('rules',field('Over-40 age eligibility date','cutoff','date',r.cutoff||'2027-02-27')+points+
         select('Tie-break','tieBreak',['Shared rank','Wins','Net run rate'].map(x=>[x,x]),r.tieBreak)+
         field('Playoff places per group','qualifiers','number',r.qualifiers??0,'min="0" max="8"')+
         '<label class="check"><input type="checkbox" name="confirmed" '+(r.confirmed?'checked':'')+'> Committee has confirmed these rules</label>','Save rules'))+
       card('<h4>Assign to group</h4>'+form('group',select('Approved team','team',teams)+select('Group','group',[['A','A'],['B','B']]),'Save group'))+
-      card('<h4>Schedule fixture</h4>'+pairingButtons+form('fixture',select('Home team','home',teams)+select('Away team','away',teams)+
+      card('<h4>Schedule fixture</h4>'+groupPlan+pairingButtons+form('fixture',select('Home team','home',teams)+select('Away team','away',teams)+
         select('Stage','stage',[['Group','Group'],['Playoff','Playoff']])+field('Start time in Sri Lanka','starts','datetime-local','2027-02-27T09:00',
           'min="2027-02-27T00:00" max="2027-04-04T23:59"')+field('Venue','venue','text','','maxlength="120"')+
         field('Scorer sign-in email','scorer','email','','maxlength="254"'),'Publish fixture')));
     const fixture=controls.querySelector('[data-match-action="fixture"]');
+    const loadPair=(pair,stage)=>{
+      fixture.elements.home.value=catalog.teams.find(team=>team.name===pair.home).id;
+      fixture.elements.away.value=catalog.teams.find(team=>team.name===pair.away).id;
+      fixture.elements.stage.value=stage;
+      fixture.elements.starts.focus();
+    };
+    const groupPlanner=controls.querySelector('[data-group-planner]');
+    if(groupPlanner){
+      const choice=groupPlanner.querySelector('select');
+      const loadButton=groupPlanner.querySelector('button');
+      loadButton.disabled=true;
+      choice.onchange=()=>loadButton.disabled=choice.value==='';
+      loadButton.onclick=()=>{if(choice.value!=='') loadPair(groupPairs[Number(choice.value)],'Group');};
+    }
     for(const button of controls.querySelectorAll('[data-playoff-suggestion]')){
-      button.onclick=()=>{
-        const pair=suggestions[Number(button.dataset.playoffSuggestion)];
-        fixture.elements.home.value=catalog.teams.find(team=>team.name===pair.home).id;
-        fixture.elements.away.value=catalog.teams.find(team=>team.name===pair.away).id;
-        fixture.elements.stage.value='Playoff';
-        fixture.elements.starts.focus();
-      };
+      button.onclick=()=>loadPair(suggestions[Number(button.dataset.playoffSuggestion)],'Playoff');
     }
   }
   function renderMatch() {
