@@ -27,8 +27,11 @@ export function startMatchUi(downloadCsv) {
   }
   function scorecard(match) {
     if (!match.toss && !match.innings.length) return '';
+    const superOverLog=match.superOver?.deliveryLog;
+    const superOver=superOverLog ? '<h4>Super Over deliveries</h4><p>'+escape(match.home)+': '+escape(superOverLog.home.join(' '))+
+      '</p><p>'+escape(match.away)+': '+escape(superOverLog.away.join(' '))+'</p>' : '';
     const toss = match.toss ? '<p>'+escape(match.toss.winner)+' won the toss and chose to '+escape(match.toss.choice.toLowerCase())+'.</p>' : '';
-    return toss+match.innings.map(i=>{
+    return toss+superOver+match.innings.map(i=>{
       const batting = table(['Batter','Dismissal','R','B','4s','6s','SR'],i.batting.map(p=>{
         const f=p.figures;
         return f?[p.name,f.out ? f.out.how+(f.out.bowler?'  ·  '+f.out.bowler:''):'Not out',f.runs,f.balls,f.fours,f.sixes,f.balls?(100*f.runs/f.balls).toFixed(2):'-']:[p.name,'Did not bat','-','-','-','-','-'];
@@ -267,8 +270,13 @@ export function startMatchUi(downloadCsv) {
     if (m.canRedo) html+=form('redo','','Redo last undone event');
     if (m.score.stage==='Playoff' && m.score.result?.kind==='Tie') {
       html+=form('submit','<p>Enter the totals from the completed Super Over. If it was tied, record the totals from the deciding Super Over.</p>'+
-        field(escape(m.score.home)+' Super Over runs','homeRuns','number','','min="0" step="1"')+
-        field(escape(m.score.away)+' Super Over runs','awayRuns','number','','min="0" step="1"'),'Submit provisional result');
+        field(escape(m.score.home)+' Super Over runs','homeRuns','number','','min="0" step="1"').replace(' required','')+
+        field(escape(m.score.away)+' Super Over runs','awayRuns','number','','min="0" step="1"').replace(' required','')+
+        '<details><summary>Enter delivery logs instead</summary><p>Enter one token per delivery, separated by spaces. Use 0, 1, 4, W, 1WD, 2NB, 1B or 1LB. For wides and no-balls, enter the total runs from the delivery. Use W for a wicket with no runs.</p>'+
+        select('Batted first','batsFirst',[['','Choose team'],['home',m.score.home],['away',m.score.away]]).replace(' required','')+
+        field(escape(m.score.home)+' deliveries','homeLog','text','','maxlength="400"').replace(' required','')+
+        field(escape(m.score.away)+' deliveries','awayLog','text','','maxlength="400"').replace(' required','')+
+        '</details>','Submit provisional result');
     } else if (m.score.result) html+=form('submit','','Submit provisional result');
     else html+=form('submit','<input type="hidden" name="noResult" value="true">','Submit as no result');
     return html;
@@ -320,8 +328,8 @@ export function startMatchUi(downloadCsv) {
       if(payload.action==='submit') {
         payload.noResult=payload.noResult==='true';
         if(formData.has('homeRuns')) {
-          payload.homeRuns=Number(payload.homeRuns);
-          payload.awayRuns=Number(payload.awayRuns);
+          payload.homeRuns=payload.homeRuns===''?null:Number(payload.homeRuns);
+          payload.awayRuns=payload.awayRuns===''?null:Number(payload.awayRuns);
         }
       }
       if(['close','undo'].includes(payload.action) || payload.noResult) {
