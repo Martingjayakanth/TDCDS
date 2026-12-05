@@ -40,6 +40,25 @@ function compliance(state, score, team) {
   const participated = eligible.filter(p=>score.participation.includes(p.code)).length;
   return {eligible:eligible.length,participated,met:eligible.length>=4 && participated>=2};
 }
+function superOverInnings(input,target=Infinity) {
+  need(typeof input==='string' && input.trim() && input.length<=400,'Enter a delivery log for each team.');
+  const deliveries=input.trim().toUpperCase().split(/[\s,]+/);
+  let runs=0,balls=0,wickets=0;
+  for(const delivery of deliveries) {
+    need(balls<6 && wickets<2 && runs<target,'Remove deliveries recorded after the Super Over innings ended.');
+    if(delivery==='W') {
+      balls++;
+      wickets++;
+    } else {
+      const score=delivery.match(/^(0|[1-9]\d?)(WD|NB|LB|B)?$/);
+      need(score && (!score[2] || Number(score[1])>0),'Use runs, W, or an extra such as 1WD, 2NB, 1B or 1LB.');
+      runs+=Number(score[1]);
+      if(!['WD','NB'].includes(score[2])) balls++;
+    }
+  }
+  need(balls===6 || wickets===2 || runs>=target,'Finish the innings with six legal deliveries, two wickets, or a successful chase.');
+  return {runs,deliveries};
+}
 function publicMatch(match) {
   const {id,home,away,home_name,away_name,starts,venue,stage,status,state} = match;
   const score = scoreMatch(state,home,away);
@@ -268,10 +287,22 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
       need(['Live','Scheduled'].includes(status),'This result is already submitted.',409);
       const result=scoreMatch(state,home,away).result;
       if(row.stage==='Playoff' && result?.kind==='Tie') {
-        const {homeRuns,awayRuns}=body;
+        let {homeRuns,awayRuns}=body;
+        let deliveryLog;
+        if (body.homeLog || body.awayLog) {
+          need(['home','away'].includes(body.batsFirst),'Select who batted first in the Super Over.');
+          const homeFirst=body.batsFirst==='home';
+          const first=superOverInnings(homeFirst?body.homeLog:body.awayLog);
+          const second=superOverInnings(homeFirst?body.awayLog:body.homeLog,first.runs+1);
+          const homeInnings=homeFirst?first:second;
+          const awayInnings=homeFirst?second:first;
+          homeRuns=homeInnings.runs;
+          awayRuns=awayInnings.runs;
+          deliveryLog={batsFirst:body.batsFirst,home:homeInnings.deliveries,away:awayInnings.deliveries};
+        }
         need([homeRuns,awayRuns].every(runs=>Number.isSafeInteger(runs) && runs>=0) && homeRuns!==awayRuns,
           'Record different Super Over totals before submitting a tied playoff.');
-        state.superOver={homeRuns,awayRuns};
+        state.superOver=deliveryLog?{homeRuns,awayRuns,deliveryLog}:{homeRuns,awayRuns};
       } else if (body.noResult===true) state.noResult=true;
       need(result || state.noResult,'Finish both innings or select no result.');
       status='Provisional';
