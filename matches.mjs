@@ -118,7 +118,7 @@ function tournamentLeaders(matches) {
 const groupTeams = all => all(`SELECT t.id,t.name,g.group_name FROM teams t JOIN entries e ON e.team=t.id
   LEFT JOIN team_groups g ON g.team=t.id WHERE e.state='Approved' ORDER BY t.name`);
 
-export async function matchApi({path,method,url,body,user,email,admin,q,all,reply}) {
+export async function matchApi({path,method,url,body,user,email,admin,role,q,all,reply}) {
   try {
     if (method === 'GET' && path === '/api/match-centre') {
       const rules = await rulesFor(q);
@@ -136,8 +136,11 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
     }
     if (method === 'GET' && path === '/api/matches') {
       const rules = await rulesFor(q);
-      const ownerScope = admin ? '' : ' WHERE (h.owner=? OR a.owner=? OR m.scorer=?)';
-      const rows = await all(matchSelect+ownerScope+' ORDER BY m.starts',...(admin ? [] : [user,user,email]));
+      const ownerScope=admin?'':role==='scorer'?' WHERE m.scorer=?':role==='club'?
+        ' WHERE (h.owner=? OR a.owner=?)':' WHERE (h.owner=? OR a.owner=? OR m.scorer=?)';
+      const params=admin?[]:role==='scorer'?[email]:role==='club'?[user,user]:[user,user,email];
+      if(role==='scorer') need(email,'Use a verified scorer account.',403);
+      const rows=await all(matchSelect+ownerScope+' ORDER BY m.starts',...params);
       const id = url.searchParams.get('id');
       if (!id) {
         const teams=admin ? await groupTeams(all) : [];
@@ -163,8 +166,8 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
       need(row,'Match not found.',404);
       const match = unpack(row);
       const {home,away,state,status,version} = match;
-      const managed = [home,away].filter(team=>(team===home ? row.home_owner : row.away_owner)===user);
-      const canScore = email && email===row.scorer;
+      const managed = role==='scorer' ? [] : [home,away].filter(team=>(team===home ? row.home_owner : row.away_owner)===user);
+      const canScore = (!role || role==='scorer') && email && email===row.scorer;
       const squads = {};
       if (status==='Scheduled' && !state.toss) for (const team of managed) {
         squads[team] = (await approvedSquad(q,all,team)).map(({code,name,dob})=>({code,name,over40:rules ? dob<rules.cutoffBirth : null}));
@@ -225,10 +228,10 @@ export async function matchApi({path,method,url,body,user,email,admin,q,all,repl
     const row = await q(matchSelect+' WHERE m.id=?',body.id).first();
     need(row,'Match not found.',404);
     const {home,away,state} = unpack(row);
-    const canScore = email && email===row.scorer;
+    const canScore = (!role || role==='scorer') && email && email===row.scorer;
     let {status,scorer,starts,venue} = row;
     const owner = body.team===home ? row.home_owner : body.team===away ? row.away_owner : null;
-    if (action==='lineup') need(owner===user,'You must manage this team.',403);
+    if (action==='lineup') need(role!=='scorer' && owner===user,'You must manage this team.',403);
     else if (['approve','reopen','assign','reschedule'].includes(action)) need(admin,'Committee access is required.',403);
     else need(canScore,'Only the assigned scorer can record this match.',403);
     const operation = JSON.stringify([user,body.op]);
