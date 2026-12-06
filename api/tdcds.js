@@ -26,10 +26,10 @@ function html(content,status=200) {
   return new Response(content,{status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'private, no-store','x-content-type-options':'nosniff','referrer-policy':'same-origin'}});
 }
 
-function authPage(mode, outcome, clubRegistration, adminLogin, status=200, scorerLogin=false) {
-  const next = adminLogin ? 'next=admin' : scorerLogin ? 'next=scorer' : clubRegistration ? 'next=clubs' : '';
+function authPage(mode, outcome, clubRegistration, adminLogin, status=200, scorerLogin=false, umpireLogin=false) {
+  const next = adminLogin ? 'next=admin' : scorerLogin ? 'next=scorer' : umpireLogin ? 'next=umpire' : clubRegistration ? 'next=clubs' : '';
   const query = next ? '?'+next : '';
-  const signingUp = !adminLogin && !scorerLogin && mode==='signup';
+  const signingUp = !adminLogin && !scorerLogin && !umpireLogin && mode==='signup';
   const label=signingUp?'Create a club account':'Sign in';
   const messages=new Map([
     ['club-access','This account cannot use Club Login.'],
@@ -39,13 +39,13 @@ function authPage(mode, outcome, clubRegistration, adminLogin, status=200, score
     ['error','Sign-in could not be completed. Check your details or verify your email.'],
     ['unavailable','Sign-in is temporarily unavailable.']
   ]);
-  return html(page(false,{admin:adminLogin,scorer:scorerLogin,signIn:
-    '<div class="card login-card"><p>'+(adminLogin?'For authorized TDCDS committee members.':scorerLogin?'For scorers registered and assigned by the committee.':'For club owners registering clubs, players and tournament entries.')+'</p><p role="status">'+(messages.get(outcome)||'')+'</p>'+
+  return html(page(false,{admin:adminLogin,scorer:scorerLogin,umpire:umpireLogin,signIn:
+    '<div class="card login-card"><p>'+(adminLogin?'For authorized TDCDS committee members.':scorerLogin?'For scorers registered and assigned by the committee.':umpireLogin?'For umpires assigned by the committee to submit match reports.':'For club owners registering clubs, players and tournament entries.')+'</p><p role="status">'+(messages.get(outcome)||'')+'</p>'+
     '<form method="post" action="/api/'+(signingUp?'signup':'signin')+query+'">'+
     '<label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label>'+
     '<label>Password<input type="password" name="password" autocomplete="'+(signingUp?'new-password':'current-password')+'" minlength="8" maxlength="128" required></label>'+
     '<div><button>'+label+'</button></div></form>'+
-    (adminLogin||scorerLogin?'':'<p><a href="/portal'+(signingUp?query:'?mode=signup'+(next?'&'+next:''))+'">'+(signingUp?'Back to sign in':'Create a club account')+'</a></p>')+'</div>'
+    (adminLogin||scorerLogin||umpireLogin?'':'<p><a href="/portal'+(signingUp?query:'?mode=signup'+(next?'&'+next:''))+'">'+(signingUp?'Back to sign in':'Create a club account')+'</a></p>')+'</div>'
   }),status);
 }
 
@@ -67,17 +67,17 @@ async function databasePool() {
   }
   return pool;
 }
-async function scorerRegistered(user) {
+async function officialRegistered(user,umpire=false) {
   if(!user?.email_confirmed_at || !user.email || !process.env.TDCDS_DATABASE_URL) return false;
   const connection=await databasePool();
-  const result=await connection.query('SELECT 1 FROM tdcds.matches WHERE scorer=$1 LIMIT 1',[user.email.trim().toLowerCase()]);
+  const result=await connection.query(umpire ? "SELECT 1 FROM tdcds.matches WHERE state::jsonb->>'umpire'=$1 LIMIT 1" : 'SELECT 1 FROM tdcds.matches WHERE scorer=$1 LIMIT 1',[user.email.trim().toLowerCase()]);
   return result.rowCount>0;
 }
 async function handleRequest(request) {
     const inbound=new URL(request.url);
     const routed=inbound.searchParams.get('__route');
     const pathname=inbound.pathname;
-    const visible=pathname==='/'?'home':['/portal','/admin','/scorer'].includes(pathname)?pathname.slice(1):
+    const visible=pathname==='/'?'home':['/portal','/admin','/scorer','/umpire'].includes(pathname)?pathname.slice(1):
       pathname.startsWith('/api/') && pathname!=='/api/tdcds' ? pathname.slice(5) : routed;
     const route=visible || '';
     const clubRegistration=inbound.searchParams.get('next')==='clubs' ||
@@ -89,11 +89,14 @@ async function handleRequest(request) {
     const scorerLogin=route==='scorer' ||
       ['signin','signup','signout'].includes(route) && inbound.searchParams.get('next')==='scorer';
     const scorerSession=scorerLogin || route==='matches' && inbound.searchParams.get('next')==='scorer';
-    const adminCookiePrefix='tdcds-erp-', scorerCookiePrefix='tdcds-scorer-';
-    const prefix=adminSession?adminCookiePrefix:scorerSession?scorerCookiePrefix:'';
-    if (route==='signup' && scorerLogin) return apiError('Scorer accounts are issued by the committee.',403);
-    const afterAuth=adminLogin?'/admin':scorerLogin?'/scorer':clubRegistration?'/clubs.html':route==='callback'?'/':'/portal';
-    const authNotice=notice=>(adminLogin?'/admin':scorerLogin?'/scorer':'/portal')+'?notice='+notice+(clubRegistration?'&next=clubs':'');
+    const umpireLogin=route==='umpire' ||
+      ['signin','signup','signout'].includes(route) && inbound.searchParams.get('next')==='umpire';
+    const umpireSession=umpireLogin || route==='matches' && inbound.searchParams.get('next')==='umpire';
+    const adminCookiePrefix='tdcds-erp-', scorerCookiePrefix='tdcds-scorer-', umpireCookiePrefix='tdcds-umpire-';
+    const prefix=adminSession?adminCookiePrefix:scorerSession?scorerCookiePrefix:umpireSession?umpireCookiePrefix:'';
+    if (route==='signup' && (scorerLogin || umpireLogin)) return apiError('Match official accounts are issued by the committee.',403);
+    const afterAuth=adminLogin?'/admin':scorerLogin?'/scorer':umpireLogin?'/umpire':clubRegistration?'/clubs.html':route==='callback'?'/':'/portal';
+    const authNotice=notice=>(adminLogin?'/admin':scorerLogin?'/scorer':umpireLogin?'/umpire':'/portal')+'?notice='+notice+(clubRegistration?'&next=clubs':'');
     const clubLoginBlocked = email=>isAdminEmail(email,process.env.TDCDS_CLUB_LOGIN_BLOCKED_EMAILS);
     const canAdmin = user => Boolean(user?.email_confirmed_at && isAdminEmail(user.email,process.env.TDCDS_ADMIN_EMAILS));
     const origin=process.env.TDCDS_PUBLIC_ORIGIN || inbound.origin;
@@ -102,7 +105,7 @@ async function handleRequest(request) {
     const cookies=[];
     const authOptions = {cookies:{
       getAll:()=>sdk.parseCookieHeader(request.headers.get('cookie') || '')
-        .filter(({name})=>prefix ? name.startsWith(prefix) : !name.startsWith(adminCookiePrefix) && !name.startsWith(scorerCookiePrefix))
+        .filter(({name})=>prefix ? name.startsWith(prefix) : !name.startsWith(adminCookiePrefix) && !name.startsWith(scorerCookiePrefix) && !name.startsWith(umpireCookiePrefix))
         .map(cookie=>prefix?{...cookie,name:cookie.name.slice(prefix.length)}:cookie),
       setAll:values=>{for(const {name,value,options} of values) {
         cookies.push(sdk.serializeCookieHeader(prefix+name,value,{...options,path:'/',httpOnly:true,secure:inbound.protocol==='https:' || origin.startsWith('https:'),sameSite:'lax'}));
@@ -124,13 +127,13 @@ async function handleRequest(request) {
       if(route==='signout') {
         if(!auth) return redirect(authNotice('unavailable'));
         await auth.signOut({scope:'local'});
-        return finish(redirect(adminLogin?'/admin':scorerLogin?'/scorer':'/'),cookies);
+        return finish(redirect(adminLogin?'/admin':scorerLogin?'/scorer':umpireLogin?'/umpire':'/'),cookies);
       }
       const length=Number(request.headers.get('content-length') || 0);
       if(length>2048) return apiError('Request is too large.',413);
       const fields=new URLSearchParams(await request.text());
       const email=fields.get('email') || '', password=fields.get('password') || '';
-      if(!adminSession && !scorerSession && clubLoginBlocked(email)) return redirect(authNotice('club-access'));
+      if(!adminSession && !scorerSession && !umpireSession && clubLoginBlocked(email)) return redirect(authNotice('club-access'));
       if(!auth) return redirect(authNotice('unavailable'));
       if(email.length>254 || password.length<8 || password.length>128) return redirect(authNotice('error'));
       const result=route==='signup' ? await auth.signUp({email,password,options:{emailRedirectTo:origin+'/api/callback'}})
@@ -140,30 +143,38 @@ async function handleRequest(request) {
         cookies.push('tdcds_registration=clubs; Path=/api/callback; Max-Age=3600; HttpOnly; SameSite=Lax'+secure);
       }
       if(adminLogin && !result.error && !canAdmin(result.data.user)) return redirect(authNotice('denied'));
-      if(scorerLogin && !result.error) {
+      if((scorerLogin || umpireLogin) && !result.error) {
         try {
-          if(!await scorerRegistered(result.data.user)) return redirect(authNotice('scorer-denied'));
+          if(!await officialRegistered(result.data.user,umpireLogin)) return redirect(authNotice('scorer-denied'));
         } catch {return redirect(authNotice('unavailable'));}
       }
       const destination=result.error?authNotice('error'):result.data.session?afterAuth:authNotice('check');
       return finish(redirect(destination),cookies);
     }
     const isPublic=request.method==='GET' && publicActions.includes(route);
-    const isPortal=['portal','admin','scorer'].includes(route) && (pathname==='/'+route ||
+    const isPortal=['portal','admin','scorer','umpire'].includes(route) && (pathname==='/'+route ||
       routed===route && pathname==='/api/tdcds' && inbound.searchParams.get('__page')==='1');
     if(isPortal && request.method!=='GET') return apiError('Method not allowed.',405);
     if(!isPortal && !(request.method==='GET'?readOnlyActions:request.method==='POST'?writeActions:new Set()).has(route)) return apiError('Page not found.',404);
     const user = !isPublic && auth && authOptions.cookies.getAll().length ? (await auth.getUser()).data.user : null;
-    if (!adminSession && !scorerSession && user && clubLoginBlocked(user.email)) {
+    if (!adminSession && !scorerSession && !umpireSession && user && clubLoginBlocked(user.email)) {
       await auth.signOut({scope:'local'});
       return finish(isPortal ? redirect(authNotice('club-access')) : apiError('This account cannot use Club Login.',403),cookies);
     }
     if (isPortal) {
       if(!user || adminLogin && !canAdmin(user)) {
-        return finish(authPage(inbound.searchParams.get('mode'),user?'denied':inbound.searchParams.get('notice'),clubRegistration,adminLogin,user?403:200,scorerLogin),cookies);
+        return finish(authPage(inbound.searchParams.get('mode'),user?'denied':inbound.searchParams.get('notice'),clubRegistration,adminLogin,user?403:200,scorerLogin,umpireLogin),cookies);
       }
-      const signOut='<form method="post" action="/api/signout'+(adminLogin?'?next=admin':scorerLogin?'?next=scorer':'')+'"><button type="submit">Sign out</button></form>';
-      return finish(!adminLogin && !scorerLogin && clubRegistration ? redirect('/clubs.html') : html(page(true,{signOut,admin:adminLogin,scorer:scorerLogin})),cookies);
+      if (umpireLogin) {
+        try {
+          if(!await officialRegistered(user,umpireLogin)) {
+            await auth.signOut({scope:'local'});
+            return finish(redirect(authNotice('scorer-denied')),cookies);
+          }
+        } catch {return finish(apiError('Match official access is temporarily unavailable.',503),cookies);}
+      }
+      const signOut='<form method="post" action="/api/signout'+(adminLogin?'?next=admin':scorerLogin?'?next=scorer':umpireLogin?'?next=umpire':'')+'"><button type="submit">Sign out</button></form>';
+      return finish(!adminLogin && !scorerLogin && !umpireLogin && clubRegistration ? redirect('/clubs.html') : html(page(true,{signOut,admin:adminLogin,scorer:scorerLogin,umpire:umpireLogin})),cookies);
     }
     if(!isPublic && !user) return finish(apiError('Sign in to continue.',401),cookies);
     if(adminSession && !canAdmin(user)) return finish(apiError('Committee access is required.',403),cookies);
@@ -185,7 +196,7 @@ async function handleRequest(request) {
         const target=new URL('/api/'+route,origin);
         for(const [key,value] of inbound.searchParams) if(!['__route','__page'].includes(key)) target.searchParams.append(key,value);
         const body=request.method==='POST' ? await request.text() : undefined;
-        const response=await worker.fetch(new Request(target,{method:request.method,headers,body}),{DB:sqlAdapter(client),TDCDS_ADMIN_EMAILS:adminSession?process.env.TDCDS_ADMIN_EMAILS:undefined,MATCH_ROLE:scorerSession?'scorer':adminSession?'admin':'club'});
+        const response=await worker.fetch(new Request(target,{method:request.method,headers,body}),{DB:sqlAdapter(client),TDCDS_ADMIN_EMAILS:adminSession?process.env.TDCDS_ADMIN_EMAILS:undefined,MATCH_ROLE:umpireSession?'umpire':scorerSession?'scorer':adminSession?'admin':'club'});
         await client.query(response.ok?'COMMIT':'ROLLBACK');
         return finish(response,cookies);
       } catch(error) {
