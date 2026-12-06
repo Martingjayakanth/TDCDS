@@ -151,8 +151,9 @@ export async function matchApi({path,method,url,body,user,email,admin,role,q,all
           const fixture={id,home:home_name,away:away_name,starts,status,venue,stage};
           if(!admin) return fixture;
           const {umpire,umpireReports=[]}=unpack(row).state;
+          const currentReport=umpireReports.find(report=>report.email===umpire);
           return {...fixture,scorer,umpire,
-            umpireReportStatus:umpireReports.some(report=>report.email===umpire)?'Submitted':
+            umpireReportStatus:currentReport?(currentReport.reviewedAt?'Reviewed':'Awaiting review'):
               umpireReports.length?'Previous umpire reported':umpire?'Awaiting report':'Unassigned'};
         });
         if (!admin) return reply({admin,rules,teams,matches});
@@ -246,7 +247,7 @@ export async function matchApi({path,method,url,body,user,email,admin,role,q,all
     const owner = body.team===home ? row.home_owner : body.team===away ? row.away_owner : null;
     if (action==='umpire-report') need(role==='umpire' && email && email===state.umpire,'Only the assigned umpire can submit a report.',403);
     else if (action==='lineup') need(!['scorer','umpire'].includes(role) && owner===user,'You must manage this team.',403);
-    else if (['approve','reopen','assign','reschedule','assign-umpire'].includes(action)) need(admin,'Committee access is required.',403);
+    else if (['approve','reopen','assign','reschedule','assign-umpire','review-umpire-report'].includes(action)) need(admin,'Committee access is required.',403);
     else need(canScore,'Only the assigned scorer can record this match.',403);
     const operation = JSON.stringify([user,body.op]);
     if ((state.operations || []).includes(operation)) return reply({ok:true,version:row.version});
@@ -258,6 +259,10 @@ export async function matchApi({path,method,url,body,user,email,admin,role,q,all
       const umpire=typeof body.umpire==='string'?body.umpire.trim().toLowerCase():'';
       need(umpire.length<=254 && emailPattern.test(umpire),'Enter a valid umpire sign-in email.');
       state.umpire=umpire;
+    } else if (action==='review-umpire-report') {
+      const report=(state.umpireReports || []).find(item=>item.email===body.reportEmail);
+      need(report,'This umpire report is unavailable.',404);
+      if(!report.reviewedAt) report.reviewedAt=new Date().toISOString();
     } else if (action==='umpire-report') {
       const report=typeof body.report==='string'?body.report.trim():'';
       need(report.length>0 && report.length<=1500,'Enter a match report of up to 1,500 characters.');
