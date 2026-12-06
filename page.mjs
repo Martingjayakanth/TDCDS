@@ -3,7 +3,7 @@ import { startMatchUi } from './match-ui.mjs';
 export function page(signedIn, authUi = {}) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${authUi.admin ? (signedIn?'TDCDS ERP':'TDCDS ERP Login') : authUi.signIn || signedIn ? (authUi.scorer?(signedIn?'Scorer Workspace':'Scorer Login'):(signedIn?'Club Portal':'Club Login')) : 'Trincomalee District Cricket Development Society | Trinco Premier T20'}</title><meta name="description" content="The Trinco Premier T20 Cricket League 2027. Register your club and players, and follow Season 05.">
+<title>${authUi.admin ? (signedIn?'TDCDS ERP':'TDCDS ERP Login') : authUi.signIn || signedIn ? (authUi.umpire?(signedIn?'Umpire Workspace':'Umpire Login'):authUi.scorer?(signedIn?'Scorer Workspace':'Scorer Login'):(signedIn?'Club Portal':'Club Login')) : 'Trincomalee District Cricket Development Society | Trinco Premier T20'}</title><meta name="description" content="The Trinco Premier T20 Cricket League 2027. Register your club and players, and follow Season 05.">
 <style>
 .site-links a{white-space:nowrap}.society,.site-links{scroll-margin-top:1rem}#clubs+section{padding-top:0}
 
@@ -314,6 +314,7 @@ ${authUi.admin ? '' : `<header class="header"><div class="wrap nav"><a class="br
   <ul class="tournament-menu-list">
     <li><a href="/portal">Club Login</a></li>
     <li><a href="/scorer">Scorer Login</a></li>
+    <li><a href="/umpire">Umpire Login</a></li>
   </ul>
 </details></nav></div></header>
 <main id="public"><div id="home"></div>
@@ -402,8 +403,8 @@ ${authUi.admin && signedIn ? `<aside class="erp-sidebar">
 ${authUi.admin && !signedIn
   ? '<img class="crest erp-crest" src="/tdcds-crest.jpg" alt="TDCDS crest" width="144" height="144">'
   : authUi.admin ? '' : `<div class="inline"><span class="tag">TRINCO PREMIER T20 CRICKET  ·  SEASON 05</span>${signedIn?(authUi.signOut || '<a href="/signout-with-chatgpt?return_to=%2F">Sign out</a>'):''}</div>`}
-${authUi.admin && signedIn ? '' : `<h1>${authUi.admin ? 'TDCDS ERP Login' : (authUi.scorer?(signedIn?'Scorer Workspace':'Scorer Login'):(signedIn?'Club Portal':'Club Login'))}</h1>`}
-${signedIn?(authUi.scorer?'':(authUi.admin?'':'<p>Manage your club, register players and submit tournament entries.</p>')+'<p id="notice" class="notice" role="status"></p><div id="workspace">Loading your portal.</div>'):(authUi.signIn || '<div class="card"><h2>Sign in to register</h2><p>Use your ChatGPT account to register as a player, manage a team, or submit a tournament entry.</p><a class="button" target="_top" href="/signin-with-chatgpt?return_to=%2Fportal">Sign in with ChatGPT</a></div>')}
+${authUi.admin && signedIn ? '' : `<h1>${authUi.admin ? 'TDCDS ERP Login' : (authUi.umpire?(signedIn?'Umpire Workspace':'Umpire Login'):authUi.scorer?(signedIn?'Scorer Workspace':'Scorer Login'):(signedIn?'Club Portal':'Club Login'))}</h1>`}
+${signedIn?(authUi.scorer||authUi.umpire?'':(authUi.admin?'':'<p>Manage your club, register players and submit tournament entries.</p>')+'<p id="notice" class="notice" role="status"></p><div id="workspace">Loading your portal.</div>'):(authUi.signIn || '<div class="card"><h2>Sign in to register</h2><p>Use your ChatGPT account to register as a player, manage a team, or submit a tournament entry.</p><a class="button" target="_top" href="/signin-with-chatgpt?return_to=%2Fportal">Sign in with ChatGPT</a></div>')}
 ${signedIn?`<section id="match-workspace">${authUi.admin?'':'<h2>Tournament matches</h2>'}
   <p class="notice" id="match-notice" role="status"></p>
   <div id="match-recovery" class="inline" hidden><button type="button" data-retry>Retry pending update</button><button type="button" class="muted" data-discard>Discard and reload</button></div>
@@ -426,7 +427,7 @@ ${authUi.admin && signedIn ? '</div>' : ''}
 ${authUi.admin ? '' : `<footer class="footer"><div class="wrap"><strong>Trincomalee District Cricket Development Society</strong><span>Trinco Premier T20 Cricket League · TDCDS &amp; TS40</span></div></footer>`}
 <script>
 const adminPage = location.pathname === '/admin';
-const scorerPage = location.pathname === '/scorer';
+const scorerPage = ['/scorer','/umpire'].includes(location.pathname);
 const portal = adminPage || scorerPage || location.pathname === '/portal';
 const dashboard = adminPage ? 'admin' : 'portal';
 const publicPage = document.querySelector('#public');
