@@ -285,7 +285,10 @@ export function startMatchUi(downloadCsv) {
         escape(m.umpireReports?.[0]?.report || '')+'</textarea></label>','Submit match report'));
     if(m.umpireReports?.length) html+=card('<h3>Submitted umpire reports</h3>'+
       m.umpireReports.map(report=>'<p><strong>'+escape(report.email)+'</strong> · '+escape(date(report.submittedAt))+
-        '</p><p style="white-space:pre-wrap">'+escape(report.report)+'</p>').join(''));
+        '</p><p style="white-space:pre-wrap">'+escape(report.report)+'</p>'+
+        (report.reviewedAt?'<p>Reviewed · '+escape(date(report.reviewedAt))+'</p>':'<p>Awaiting committee review.</p>')+
+        (m.admin && !report.reviewedAt?form('review-umpire-report','<input type="hidden" name="reportEmail" value="'+
+          escape(report.email)+'">','Mark as reviewed'):'')).join(''));
     if (m.admin && m.status!=='Official') html+=card('<h3>Committee actions</h3>'+
       form('assign',field('Assigned scorer sign-in email','scorer','email',m.scorer),'Update scorer')+
       (m.status==='Provisional'?form('approve','<label class="check"><input type="checkbox" name="acknowledge"> Acknowledge any over-40 participation flags</label>','Publish official result')+form('reopen','','Return for corrections'):''));
