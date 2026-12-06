@@ -42,7 +42,7 @@ export default {
     if (!db) return fail('The registration database is temporarily unavailable.', 503);
     const q = (sql, ...args) => db.prepare(sql).bind(...args);
     const all = async (sql, ...args) => (await q(sql, ...args).all()).results;
-    const matchContext = {path,method:request.method,url,user,email,admin,q,all,reply};
+    const matchContext = {path,method:request.method,url,user,email,admin,role:env.MATCH_ROLE,q,all,reply};
     try {
       if (request.method === 'GET') {
         if (['/api/match-centre','/api/matches'].includes(path)) return await matchApi(matchContext);
