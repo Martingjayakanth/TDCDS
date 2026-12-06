@@ -239,9 +239,10 @@ export function startMatchUi(downloadCsv) {
         select('Stage','stage',[['Group','Group'],['Playoff','Playoff']])+field('Start time in Sri Lanka','starts','datetime-local','2027-02-27T09:00',
           'min="2027-02-27T00:00" max="2027-04-04T23:59"')+field('Venue','venue','text','','maxlength="120"')+
         field('Scorer sign-in email','scorer','email','','maxlength="254"'),'Publish fixture')));
-    const assignments=catalog.matches.map(match=>[match.home+' vs '+match.away,date(match.starts),match.scorer||'Unassigned']);
-    controls.insertAdjacentHTML('beforeend',card('<h4>Scorer assignments</h4>'+
-      (assignments.length?table(['Fixture','Start (Sri Lanka)','Scorer account'],assignments):'<p>No fixtures scheduled yet.</p>')));
+    const assignments=catalog.matches.map(match=>[match.home+' vs '+match.away,date(match.starts),
+      match.scorer||'Unassigned',match.umpire||'Unassigned',match.umpireReportStatus]);
+    controls.insertAdjacentHTML('beforeend',card('<h4>Match officials and reports</h4>'+
+      (assignments.length?table(['Fixture','Start (Sri Lanka)','Scorer','Umpire','Umpire report'],assignments):'<p>No fixtures scheduled yet.</p>')));
     const fixture=controls.querySelector('[data-match-action="fixture"]');
     const loadPair=(pair,stage)=>{
       fixture.elements.home.value=catalog.teams.find(team=>team.name===pair.home).id;
