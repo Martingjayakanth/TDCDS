@@ -3,7 +3,7 @@ import { startMatchUi } from './match-ui.mjs';
 export function page(signedIn, authUi = {}) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${authUi.admin ? (signedIn?'TDCDS ERP':'TDCDS ERP Login') : authUi.signIn || signedIn ? (signedIn?'Club Portal':'Club Login') : 'Trincomalee District Cricket Development Society | Trinco Premier T20'}</title><meta name="description" content="The Trinco Premier T20 Cricket League 2027. Register your club and players, and follow Season 05.">
+<title>${authUi.admin ? (signedIn?'TDCDS ERP':'TDCDS ERP Login') : authUi.signIn || signedIn ? (authUi.scorer?(signedIn?'Scorer Workspace':'Scorer Login'):(signedIn?'Club Portal':'Club Login')) : 'Trincomalee District Cricket Development Society | Trinco Premier T20'}</title><meta name="description" content="The Trinco Premier T20 Cricket League 2027. Register your club and players, and follow Season 05.">
 <style>
 .site-links a{white-space:nowrap}.society,.site-links{scroll-margin-top:1rem}#clubs+section{padding-top:0}
 
@@ -307,7 +307,7 @@ ${authUi.admin ? '' : `<header class="header"><div class="wrap nav"><a class="br
       <li><a href="/tournament-2024.html"><strong>Season 02</strong><span>2024</span></a></li>
       <li><a href="/tournament-2023.html"><strong>Season 01</strong><span>2023</span></a></li>
   </ul>
-</details><a href="/clubs.html">Registered Clubs</a><a href="/players.html">Players</a><a href="/opportunities.html">Opportunities</a><a href="/match-centre.html#match-centre">Online Scores</a><a href="/contact.html">Contact</a><a class="button" href="/portal">Club Login</a></nav></div></header>
+</details><a href="/clubs.html">Registered Clubs</a><a href="/players.html">Players</a><a href="/opportunities.html">Opportunities</a><a href="/match-centre.html#match-centre">Online Scores</a><a href="/contact.html">Contact</a><a href="/scorer">Scorer Login</a><a class="button" href="/portal">Club Login</a></nav></div></header>
 <main id="public"><div id="home"></div>
 <section class="coast-hero"><div class="wrap coast-grid"><div class="coast-copy"><p class="coast-kicker">TRINCOMALEE DISTRICT · EASTERN PROVINCE</p><h1>Trincomalee cricket<br>starts here.</h1><p>Follow local teams, find upcoming fixtures and catch the latest match results.</p><div class="actions"><a class="button" href="/match-centre.html#match-centre">Online Scores</a><a class="button coast-secondary" href="/tournament-2027.html">Season 05</a></div></div><figure class="coast-photo" id="home-slideshow" aria-label="TDCDS photo slideshow"><img src="/season-05-logo.webp" alt="Trinco Premier T20 Cricket League 2027 Season 05 artwork" width="1600" height="901" fetchpriority="high" data-fit="contain" style="object-fit:contain"><figcaption><span data-slide-caption>Trinco Premier T20 Cricket League · Season 05</span> <a data-slide-credit hidden>Photo credit</a> <a data-slide-license hidden>License</a></figcaption><div class="slide-controls" hidden><button type="button" data-slide-prev aria-label="Previous photo">‹</button><button type="button" data-slide-toggle>Pause</button><button type="button" data-slide-next aria-label="Next photo">›</button></div></figure></div></section><aside class="season-feature"><div class="wrap"><p>FEATURED TOURNAMENT · SEASON 05</p><h2>Trinco Premier T20 Cricket League 2027</h2><p>27 February – 4 April 2027</p><a class="button" href="/tournament-2027.html">View Season 05</a></div></aside><nav class="wrap quick-links" aria-label="Cricket quick links"><a href="/match-centre.html#match-centre">Fixtures &amp; Results</a><a href="/clubs.html">Registered Clubs</a><a href="/match-centre.html#rankings">Player Rankings</a></nav>
 <div class="wrap facts"><div><strong>16 teams</strong><span>Tournament capacity</span></div><div><strong>2 groups</strong><span>Group stage</span></div><div><strong>LKR 20,000</strong><span>Team entry fee</span></div></div>
@@ -394,8 +394,8 @@ ${authUi.admin && signedIn ? `<aside class="erp-sidebar">
 ${authUi.admin && !signedIn
   ? '<img class="crest erp-crest" src="/tdcds-crest.jpg" alt="TDCDS crest" width="144" height="144">'
   : authUi.admin ? '' : `<div class="inline"><span class="tag">TRINCO PREMIER T20 CRICKET  ·  SEASON 05</span>${signedIn?(authUi.signOut || '<a href="/signout-with-chatgpt?return_to=%2F">Sign out</a>'):''}</div>`}
-${authUi.admin && signedIn ? '' : `<h1>${authUi.admin ? 'TDCDS ERP Login' : (signedIn?'Club Portal':'Club Login')}</h1>`}
-${signedIn?(authUi.admin?'':'<p>Manage your club, register players and submit tournament entries.</p>')+'<p id="notice" class="notice" role="status"></p><div id="workspace">Loading your portal.</div>':(authUi.signIn || '<div class="card"><h2>Sign in to register</h2><p>Use your ChatGPT account to register as a player, manage a team, or submit a tournament entry.</p><a class="button" target="_top" href="/signin-with-chatgpt?return_to=%2Fportal">Sign in with ChatGPT</a></div>')}
+${authUi.admin && signedIn ? '' : `<h1>${authUi.admin ? 'TDCDS ERP Login' : (authUi.scorer?(signedIn?'Scorer Workspace':'Scorer Login'):(signedIn?'Club Portal':'Club Login'))}</h1>`}
+${signedIn?(authUi.scorer?'':(authUi.admin?'':'<p>Manage your club, register players and submit tournament entries.</p>')+'<p id="notice" class="notice" role="status"></p><div id="workspace">Loading your portal.</div>'):(authUi.signIn || '<div class="card"><h2>Sign in to register</h2><p>Use your ChatGPT account to register as a player, manage a team, or submit a tournament entry.</p><a class="button" target="_top" href="/signin-with-chatgpt?return_to=%2Fportal">Sign in with ChatGPT</a></div>')}
 ${signedIn?`<section id="match-workspace">${authUi.admin?'':'<h2>Tournament matches</h2>'}
   <p class="notice" id="match-notice" role="status"></p>
   <div id="match-recovery" class="inline" hidden><button type="button" data-retry>Retry pending update</button><button type="button" class="muted" data-discard>Discard and reload</button></div>
@@ -418,7 +418,8 @@ ${authUi.admin && signedIn ? '</div>' : ''}
 ${authUi.admin ? '' : `<footer class="footer"><div class="wrap"><strong>Trincomalee District Cricket Development Society</strong><span>Trinco Premier T20 Cricket League · TDCDS &amp; TS40</span></div></footer>`}
 <script>
 const adminPage = location.pathname === '/admin';
-const portal = adminPage || location.pathname === '/portal';
+const scorerPage = location.pathname === '/scorer';
+const portal = adminPage || scorerPage || location.pathname === '/portal';
 const dashboard = adminPage ? 'admin' : 'portal';
 const publicPage = document.querySelector('#public');
 if (publicPage) publicPage.hidden = portal;
@@ -739,7 +740,7 @@ function render(data) {
     section('Club notices',renderNotices(data.notices || []) || '<p>No notices published.</p>')+
     (invites?section('Existing team invitations',invites):'');
 }
-if (portal && signedIn) {
+if (portal && signedIn && !scorerPage) {
   const workspace=document.querySelector('#workspace');
   const notice=document.querySelector('#notice');
   const renderDashboard = adminPage ? renderAdmin : render;
