@@ -402,7 +402,13 @@ ${signedIn?`<section id="match-workspace">${authUi.admin?'':'<h2>Tournament matc
   ${authUi.admin?'<section id="setup" data-erp-panel hidden><h2>Tournament setup</h2>':''}
   <div id="match-controls"></div>
   ${authUi.admin?'</section><section id="matches" data-erp-panel hidden><h2>Fixtures &amp; results</h2>':''}
-  <div class="actions"><button class="muted" type="button" id="download-fixtures" disabled>Download fixtures (CSV)</button></div>
+  <div class="registration-fields">
+    <label>Find a fixture<input type="search" id="fixture-search" placeholder="Club or venue"></label>
+    <label>Status<select id="fixture-status"><option value="">All statuses</option><option>Scheduled</option><option>Live</option><option value="Provisional">Awaiting approval</option><option value="Official">Completed</option></select></label>
+    <label>Stage<select id="fixture-stage"><option value="">All stages</option><option>Group</option><option>Playoff</option></select></label>
+  </div>
+  <p id="fixture-count" role="status"></p>
+  <div class="actions"><button class="muted" type="button" id="download-fixtures" disabled>Download matching fixtures (CSV)</button></div>
   <label class="erp-fixture">Fixture<select id="match-select"><option>Loading fixtures.</option></select></label>
   <div id="match-detail"></div>
   ${authUi.admin?'</section>':''}
