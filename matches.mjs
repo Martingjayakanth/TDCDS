@@ -146,8 +146,15 @@ export async function matchApi({path,method,url,body,user,email,admin,role,q,all
       const id = url.searchParams.get('id');
       if (!id) {
         const teams=admin ? await groupTeams(all) : [];
-        const matches=rows.map(({id,home_name,away_name,starts,status,venue,stage,scorer})=>
-          ({id,home:home_name,away:away_name,starts,status,venue,stage,...(admin?{scorer}:{})}));
+        const matches=rows.map(row=>{
+          const {id,home_name,away_name,starts,status,venue,stage,scorer}=row;
+          const fixture={id,home:home_name,away:away_name,starts,status,venue,stage};
+          if(!admin) return fixture;
+          const {umpire,umpireReports=[]}=unpack(row).state;
+          return {...fixture,scorer,umpire,
+            umpireReportStatus:umpireReports.some(report=>report.email===umpire)?'Submitted':
+              umpireReports.length?'Previous umpire reported':umpire?'Awaiting report':'Unassigned'};
+        });
         if (!admin) return reply({admin,rules,teams,matches});
         const semifinalPairs=semifinalPreview(tableFor(teams,rows.map(unpack),rules),rows,rules);
         const playoffRows=rows.filter(match=>match.stage==='Playoff');
