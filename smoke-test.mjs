@@ -166,6 +166,10 @@ async function run() {
   assert.match(adminSignIn,/action="\/api\/signin\?next=admin"/);
   assert.doesNotMatch(adminSignIn.split('<script>')[0],/<nav\b|href="\/portal|id="public"/);
   assert.doesNotMatch(adminSignIn,/action="\/api\/signup/);
+  const scorerSignIn=await (await GET(new Request(host+'/scorer?mode=signup'))).text();
+  assert.match(scorerSignIn,/<h1>Scorer Login<\/h1>/);
+  assert.match(scorerSignIn,/action="\/api\/signin\?next=scorer"/);
+  assert.doesNotMatch(scorerSignIn,/Create a club account/);
   const clubSignIn=await (await GET(new Request(host+'/portal?mode=signup'))).text();
   assert.match(clubSignIn,/<h1>Club Login<\/h1>/);
   assert.doesNotMatch(clubSignIn,/<a href="\/admin"/);
