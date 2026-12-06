@@ -1,5 +1,5 @@
 export function startMatchUi(downloadCsv) {
-  const isPortal = ['/portal','/admin'].includes(location.pathname);
+  const isPortal = ['/portal','/admin','/scorer'].includes(location.pathname);
   const publicPanel = isPortal ? null : document.querySelector('#match-panel');
   const workspace = isPortal ? document.querySelector('#match-workspace') : null;
   const escape = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -15,6 +15,7 @@ export function startMatchUi(downloadCsv) {
   const request = async (path,body)=>{
     const url=new URL('/api/'+path,location.origin);
     if(location.pathname==='/admin') url.searchParams.set('next','admin');
+    if(location.pathname==='/scorer') url.searchParams.set('next','scorer');
     const response=await fetch(url,body ? {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)} : undefined);
     const data=await response.json();
     if(!response.ok) throw Object.assign(new Error(data.error || 'Request failed.'),{status:response.status});
@@ -98,7 +99,7 @@ export function startMatchUi(downloadCsv) {
   if (!workspace) return;
   let catalog, match, current='', correction=null, busy=false;
   let pending;
-  const storage='tdcds-pending-score';
+  const storage=location.pathname==='/scorer'?'tdcds-scorer-pending-score':'tdcds-pending-score';
   try {pending=JSON.parse(sessionStorage.getItem(storage)||'null');} catch {}
   function keep(value) {
     pending=value;
