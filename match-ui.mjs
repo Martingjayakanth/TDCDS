@@ -1,5 +1,5 @@
 export function startMatchUi(downloadCsv) {
-  const isPortal = ['/portal','/admin','/scorer'].includes(location.pathname);
+  const isPortal = ['/portal','/admin','/scorer','/umpire'].includes(location.pathname);
   const publicPanel = isPortal ? null : document.querySelector('#match-panel');
   const workspace = isPortal ? document.querySelector('#match-workspace') : null;
   const escape = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -16,6 +16,7 @@ export function startMatchUi(downloadCsv) {
     const url=new URL('/api/'+path,location.origin);
     if(location.pathname==='/admin') url.searchParams.set('next','admin');
     if(location.pathname==='/scorer') url.searchParams.set('next','scorer');
+    if(location.pathname==='/umpire') url.searchParams.set('next','umpire');
     const response=await fetch(url,body ? {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)} : undefined);
     const data=await response.json();
     if(!response.ok) throw Object.assign(new Error(data.error || 'Request failed.'),{status:response.status});
@@ -99,7 +100,7 @@ export function startMatchUi(downloadCsv) {
   if (!workspace) return;
   let catalog, match, current='', correction=null, busy=false;
   let pending;
-  const storage=location.pathname==='/scorer'?'tdcds-scorer-pending-score':'tdcds-pending-score';
+  const storage=location.pathname==='/umpire'?'tdcds-umpire-pending-report':location.pathname==='/scorer'?'tdcds-scorer-pending-score':'tdcds-pending-score';
   try {pending=JSON.parse(sessionStorage.getItem(storage)||'null');} catch {}
   function keep(value) {
     pending=value;
@@ -238,6 +239,9 @@ export function startMatchUi(downloadCsv) {
         select('Stage','stage',[['Group','Group'],['Playoff','Playoff']])+field('Start time in Sri Lanka','starts','datetime-local','2027-02-27T09:00',
           'min="2027-02-27T00:00" max="2027-04-04T23:59"')+field('Venue','venue','text','','maxlength="120"')+
         field('Scorer sign-in email','scorer','email','','maxlength="254"'),'Publish fixture')));
+    const assignments=catalog.matches.map(match=>[match.home+' vs '+match.away,date(match.starts),match.scorer||'Unassigned']);
+    controls.insertAdjacentHTML('beforeend',card('<h4>Scorer assignments</h4>'+
+      (assignments.length?table(['Fixture','Start (Sri Lanka)','Scorer account'],assignments):'<p>No fixtures scheduled yet.</p>')));
     const fixture=controls.querySelector('[data-match-action="fixture"]');
     const loadPair=(pair,stage)=>{
       fixture.elements.home.value=catalog.teams.find(team=>team.name===pair.home).id;
@@ -273,6 +277,14 @@ export function startMatchUi(downloadCsv) {
         field('Start time in Sri Lanka','starts','datetime-local',starts,'min="2027-02-27T00:00" max="2027-04-04T23:59"')+
         field('Venue','venue','text',m.score.venue,'maxlength="120"'),'Save schedule'));
     }
+    if(m.admin) html+=card('<h3>Match umpire</h3>'+
+      form('assign-umpire',field('Umpire sign-in email','umpire','email',m.umpire,'maxlength="254"'),'Assign umpire'));
+    if(m.canReport) html+=card('<h3>Report to the committee</h3>'+
+      form('umpire-report','<label>Match report<textarea name="report" rows="6" maxlength="1500" required>'+
+        escape(m.umpireReports?.[0]?.report || '')+'</textarea></label>','Submit match report'));
+    if(m.umpireReports?.length) html+=card('<h3>Submitted umpire reports</h3>'+
+      m.umpireReports.map(report=>'<p><strong>'+escape(report.email)+'</strong> · '+escape(date(report.submittedAt))+
+        '</p><p style="white-space:pre-wrap">'+escape(report.report)+'</p>').join(''));
     if (m.admin && m.status!=='Official') html+=card('<h3>Committee actions</h3>'+
       form('assign',field('Assigned scorer sign-in email','scorer','email',m.scorer),'Update scorer')+
       (m.status==='Provisional'?form('approve','<label class="check"><input type="checkbox" name="acknowledge"> Acknowledge any over-40 participation flags</label>','Publish official result')+form('reopen','','Return for corrections'):''));
