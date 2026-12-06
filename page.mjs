@@ -408,7 +408,7 @@ ${signedIn?`<section id="match-workspace">${authUi.admin?'':'<h2>Tournament matc
     <label>Stage<select id="fixture-stage"><option value="">All stages</option><option>Group</option><option>Playoff</option></select></label>
   </div>
   <p id="fixture-count" role="status"></p>
-  <div class="actions"><button class="muted" type="button" id="download-fixtures" disabled>Download matching fixtures (CSV)</button></div>
+  <div class="actions"><button class="muted" type="button" id="download-fixtures" disabled>Download matching fixtures (CSV)</button><button class="muted" type="button" id="download-fixture-calendar" disabled>Download scheduled fixtures (.ics)</button></div>
   <label class="erp-fixture">Fixture<select id="match-select"><option>Loading fixtures.</option></select></label>
   <div id="match-detail"></div>
   ${authUi.admin?'</section>':''}
