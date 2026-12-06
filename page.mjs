@@ -296,6 +296,8 @@ summary:focus-visible{outline:3px solid #bd8224;outline-offset:3px}
 
 .club-notice-message{white-space:pre-wrap;overflow-wrap:anywhere}
 #notices textarea{display:block;width:100%;font:inherit;padding:.6rem;border:1px solid var(--line);border-radius:.4rem;resize:vertical}
+.header .login-menu > summary{background:#2459b3;color:#fff;font-weight:700;padding-inline:.85rem}
+.login-menu > .tournament-menu-list{left:auto;right:0}
 </style></head><body>
 ${authUi.admin ? '' : `<header class="header"><div class="wrap nav"><a class="brand" href="/" aria-label="Trincomalee District Cricket Development Society home"><img class="crest" src="/tdcds-crest.jpg" alt="" width="80" height="80"><span class="brand-name">Trincomalee District Cricket Development Society</span></a><nav class="links site-links" aria-label="Main navigation"><a href="/">Home</a><a href="/about.html">About</a><details class="tournament-menu">
   <summary>Tournaments</summary>
@@ -307,7 +309,13 @@ ${authUi.admin ? '' : `<header class="header"><div class="wrap nav"><a class="br
       <li><a href="/tournament-2024.html"><strong>Season 02</strong><span>2024</span></a></li>
       <li><a href="/tournament-2023.html"><strong>Season 01</strong><span>2023</span></a></li>
   </ul>
-</details><a href="/clubs.html">Registered Clubs</a><a href="/players.html">Players</a><a href="/opportunities.html">Opportunities</a><a href="/match-centre.html#match-centre">Online Scores</a><a href="/contact.html">Contact</a><a href="/scorer">Scorer Login</a><a class="button" href="/portal">Club Login</a></nav></div></header>
+</details><a href="/clubs.html">Registered Clubs</a><a href="/players.html">Players</a><a href="/opportunities.html">Opportunities</a><a href="/match-centre.html#match-centre">Online Scores</a><a href="/contact.html">Contact</a><details class="tournament-menu login-menu">
+  <summary>Login</summary>
+  <ul class="tournament-menu-list">
+    <li><a href="/portal">Club Login</a></li>
+    <li><a href="/scorer">Scorer Login</a></li>
+  </ul>
+</details></nav></div></header>
 <main id="public"><div id="home"></div>
 <section class="coast-hero"><div class="wrap coast-grid"><div class="coast-copy"><p class="coast-kicker">TRINCOMALEE DISTRICT · EASTERN PROVINCE</p><h1>Trincomalee cricket<br>starts here.</h1><p>Follow local teams, find upcoming fixtures and catch the latest match results.</p><div class="actions"><a class="button" href="/match-centre.html#match-centre">Online Scores</a><a class="button coast-secondary" href="/tournament-2027.html">Season 05</a></div></div><figure class="coast-photo" id="home-slideshow" aria-label="TDCDS photo slideshow"><img src="/season-05-logo.webp" alt="Trinco Premier T20 Cricket League 2027 Season 05 artwork" width="1600" height="901" fetchpriority="high" data-fit="contain" style="object-fit:contain"><figcaption><span data-slide-caption>Trinco Premier T20 Cricket League · Season 05</span> <a data-slide-credit hidden>Photo credit</a> <a data-slide-license hidden>License</a></figcaption><div class="slide-controls" hidden><button type="button" data-slide-prev aria-label="Previous photo">‹</button><button type="button" data-slide-toggle>Pause</button><button type="button" data-slide-next aria-label="Next photo">›</button></div></figure></div></section><aside class="season-feature"><div class="wrap"><p>FEATURED TOURNAMENT · SEASON 05</p><h2>Trinco Premier T20 Cricket League 2027</h2><p>27 February – 4 April 2027</p><a class="button" href="/tournament-2027.html">View Season 05</a></div></aside><nav class="wrap quick-links" aria-label="Cricket quick links"><a href="/match-centre.html#match-centre">Fixtures &amp; Results</a><a href="/clubs.html">Registered Clubs</a><a href="/match-centre.html#rankings">Player Rankings</a></nav>
 <div class="wrap facts"><div><strong>16 teams</strong><span>Tournament capacity</span></div><div><strong>2 groups</strong><span>Group stage</span></div><div><strong>LKR 20,000</strong><span>Team entry fee</span></div></div>
@@ -895,24 +903,24 @@ function startTournamentOverview() {
 }
 if (!portal && document.querySelector('#score-overview')) startTournamentOverview();
 </script><script type="module">
-const tournamentMenu = document.querySelector('.tournament-menu');
+const navigationMenus = document.querySelectorAll('.tournament-menu');
 function showSelectedSeason() {
   const season = document.getElementById(location.hash.slice(1));
   if (season?.matches('details.season-entry')) season.open = true;
 }
 showSelectedSeason();
 window.addEventListener('hashchange', showSelectedSeason);
-tournamentMenu?.addEventListener('click', event => {
-  if (event.target.closest('a')) tournamentMenu.open = false;
-});
-document.addEventListener('click', event => {
-  if (tournamentMenu && !tournamentMenu.contains(event.target)) tournamentMenu.open = false;
-});
-tournamentMenu?.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && tournamentMenu.open) {
-    tournamentMenu.open = false;
-    tournamentMenu.querySelector('summary').focus();
-  }
+for(const menu of navigationMenus) {
+  menu.addEventListener('click',event=>{if(event.target.closest('a')) menu.open=false;});
+  menu.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && menu.open){
+      menu.open=false;
+      menu.querySelector('summary').focus();
+    }
+  });
+}
+document.addEventListener('click',event=>{
+  for(const menu of navigationMenus) if(!menu.contains(event.target)) menu.open=false;
 });
 </script></body></html>`;
 }
