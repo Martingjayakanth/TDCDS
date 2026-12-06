@@ -42,6 +42,14 @@ export function startMatchUi(downloadCsv) {
   }
   if (publicPanel) {
     let active='Fixtures', data, sequence=0;
+    let linkedMatch=new URL(location.href).searchParams.get('match');
+    let jumped=false;
+    const tabs=[...document.querySelectorAll('[data-tab]')];
+    const statusTab={Scheduled:'Fixtures',Live:'Live',Provisional:'Live',Official:'Results'};
+    function selectTab(tab){
+      active=tab;
+      for(const button of tabs) button.setAttribute('aria-pressed',String(button.dataset.tab===tab));
+    }
     const messages={Fixtures:'No fixtures have been published.',Live:'No matches are live or awaiting approval.',Results:'No official results have been published.'};
     function renderPublic() {
       if (!data) return;
@@ -54,25 +62,38 @@ export function startMatchUi(downloadCsv) {
       }
       const status=active==='Fixtures'?['Scheduled']:active==='Live'?['Live','Provisional']:['Official'];
       const fixtures=data.matches.filter(m=>status.includes(m.status));
-      publicPanel.innerHTML=fixtures.length ? grid(fixtures.map(m=>card(summary(m)+(m.innings.length || m.toss?'<details data-scorecard="'+escape(m.id)+'"'+(open.has(m.id)?' open':'')+'><summary>Full scorecard</summary>'+scorecard(m)+'</details>':''))).join('')) : '<p>'+messages[active]+'</p>';
+      publicPanel.innerHTML=fixtures.length ? grid(fixtures.map(m=>'<article class="card" data-public-match="'+escape(m.id)+'">'+
+        summary(m)+(m.innings.length || m.toss?'<details data-scorecard="'+escape(m.id)+'"'+
+          (open.has(m.id)||(!jumped && linkedMatch===m.id)?' open':'')+'><summary>Full scorecard</summary>'+scorecard(m)+'</details>':'')+
+        '<p><a href="/match-centre.html?match='+encodeURIComponent(m.id)+'#match-centre">Match link</a></p></article>').join('')) :
+        '<p>'+messages[active]+'</p>';
+      if(linkedMatch && !jumped){
+        const match=[...publicPanel.querySelectorAll('[data-public-match]')].find(card=>card.dataset.publicMatch===linkedMatch);
+        if(match){jumped=true;match.scrollIntoView({block:'start'});}
+      }
     }
     async function refresh() {
       const ticket=++sequence;
       try {
         const current=await request('match-centre');
-        if(ticket===sequence) {data=current;renderPublic();}
+        if(ticket===sequence) {
+          data=current;
+          const match=linkedMatch && data.matches.find(match=>match.id===linkedMatch);
+          if(match && statusTab[match.status]) selectTab(statusTab[match.status]);
+          renderPublic();
+        }
       } catch {
         if(ticket===sequence && !data) publicPanel.textContent='Match information is temporarily unavailable.';
       }
     }
-    document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{
-      active=button.dataset.tab;
-      document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    tabs.forEach(button=>button.addEventListener('click',()=>{
+      linkedMatch=null;
+      selectTab(button.dataset.tab);
       renderPublic();
       refresh();
     }));
     refresh();
-    setInterval(()=>{if (!document.hidden && (active==='Live' || active==='Results' || active==='Standings')) refresh();},10000);
+    setInterval(()=>{if (!document.hidden && (linkedMatch || active==='Live' || active==='Results' || active==='Standings')) refresh();},10000);
   }
   if (!workspace) return;
   let catalog, match, current='', correction=null, busy=false;
