@@ -85,6 +85,31 @@ export function startMatchUi(downloadCsv) {
   }
   const selector=document.querySelector('#match-select');
   const fixtureDownload=document.querySelector('#download-fixtures');
+  const calendarDownload=document.querySelector('#download-fixture-calendar');
+  function fixtureCalendar(fixtures,generatedAt) {
+    const escapeText=value=>String(value ?? '').replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/[,;]/g,character=>'\\'+character);
+    const stamp=value=>new Date(value).toISOString().replace(/[-:]|\.\d{3}/g,'');
+    const encoder=new TextEncoder();
+    function fold(line){
+      let result='',bytes=0;
+      for(const character of line){
+        const width=encoder.encode(character).length;
+        if(bytes+width>75){result+='\r\n ';bytes=1;}
+        result+=character;
+        bytes+=width;
+      }
+      return result;
+    }
+    const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TDCDS//Fixtures//EN','CALSCALE:GREGORIAN'];
+    for(const match of fixtures){
+      lines.push('BEGIN:VEVENT','UID:'+escapeText(match.id)+'@tdcds-cricket.vercel.app','DTSTAMP:'+stamp(generatedAt),
+        'DTSTART:'+stamp(match.starts),'SUMMARY:'+escapeText(match.home+' vs '+match.away),
+        'LOCATION:'+escapeText(match.venue),'DESCRIPTION:'+escapeText(match.stage+' fixture. Confirm any changes in the TDCDS portal.'),
+        'END:VEVENT');
+    }
+    return [...lines.map(fold),'END:VCALENDAR',''].join('\r\n');
+  }
+
   const fixtureSearch=document.querySelector('#fixture-search');
   const fixtureStatus=document.querySelector('#fixture-status');
   const fixtureStage=document.querySelector('#fixture-stage');
@@ -102,10 +127,24 @@ export function startMatchUi(downloadCsv) {
     selector.innerHTML=options([['','Choose a match'],...rows],current);
     fixtureCount.textContent=visible.length===1?'1 matching fixture':visible.length+' matching fixtures';
     fixtureDownload.disabled=!visible.length;
+    calendarDownload.disabled=!visible.some(match=>match.status==='Scheduled');
   }
   fixtureSearch.addEventListener('input',renderFixtureChoices);
   fixtureStatus.addEventListener('change',renderFixtureChoices);
   fixtureStage.addEventListener('change',renderFixtureChoices);
+  calendarDownload.addEventListener('click',()=>{
+    const scheduled=visibleFixtures().filter(match=>match.status==='Scheduled');
+    if(!scheduled.length) return;
+    const calendar=fixtureCalendar(scheduled,Date.now());
+    const url=URL.createObjectURL(new Blob([calendar],{type:'text/calendar;charset=utf-8'}));
+    const link=document.createElement('a');
+    link.href=url;
+    link.download='tdcds-fixtures.ics';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
   fixtureDownload.addEventListener('click',()=>{
     const fixtures=visibleFixtures();
     if(!fixtures.length) return;
