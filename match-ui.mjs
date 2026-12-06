@@ -85,8 +85,29 @@ export function startMatchUi(downloadCsv) {
   }
   const selector=document.querySelector('#match-select');
   const fixtureDownload=document.querySelector('#download-fixtures');
+  const fixtureSearch=document.querySelector('#fixture-search');
+  const fixtureStatus=document.querySelector('#fixture-status');
+  const fixtureStage=document.querySelector('#fixture-stage');
+  const fixtureCount=document.querySelector('#fixture-count');
+  function filterFixtures(matches,search,status,stage) {
+    return matches.filter(match=>(!status || match.status===status) && (!stage || match.stage===stage) &&
+      [match.home,match.away,match.venue].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  }
+  const visibleFixtures=()=>filterFixtures(catalog?.matches || [],fixtureSearch.value || '',fixtureStatus.value,fixtureStage.value);
+  function renderFixtureChoices(){
+    const visible=visibleFixtures();
+    const selected=catalog?.matches.find(match=>match.id===current);
+    const rows=visible.map(m=>[m.id,m.home+' vs '+m.away+' · '+m.status+' · '+date(m.starts)]);
+    if(selected && !visible.some(match=>match.id===current)) rows.unshift([selected.id,selected.home+' vs '+selected.away+' · current selection']);
+    selector.innerHTML=options([['','Choose a match'],...rows],current);
+    fixtureCount.textContent=visible.length===1?'1 matching fixture':visible.length+' matching fixtures';
+    fixtureDownload.disabled=!visible.length;
+  }
+  fixtureSearch.addEventListener('input',renderFixtureChoices);
+  fixtureStatus.addEventListener('change',renderFixtureChoices);
+  fixtureStage.addEventListener('change',renderFixtureChoices);
   fixtureDownload.addEventListener('click',()=>{
-    const fixtures=catalog?.matches || [];
+    const fixtures=visibleFixtures();
     if(!fixtures.length) return;
     const headers=['Home team','Away team','Date and time (Sri Lanka)','Venue','Stage','Status'];
     const rows=fixtures.map(fixture=>[fixture.home,fixture.away,date(fixture.starts),
@@ -105,9 +126,8 @@ export function startMatchUi(downloadCsv) {
   }
   async function load() {
     catalog=await request('matches');
-    fixtureDownload.disabled=!catalog.matches.length;
     if(!current && pending?.id && catalog.matches.some(m=>m.id===pending.id)) current=pending.id;
-    selector.innerHTML=options([['','Choose a match'],...catalog.matches.map(m=>[m.id,m.home+' vs '+m.away+'  ·  '+m.status+'  ·  '+date(m.starts)])],current);
+    renderFixtureChoices();
     if(catalog.admin) organizer();
     if(current) {
       match=await request('matches?id='+encodeURIComponent(current));
