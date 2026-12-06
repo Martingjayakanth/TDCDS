@@ -136,15 +136,18 @@ export async function matchApi({path,method,url,body,user,email,admin,role,q,all
     }
     if (method === 'GET' && path === '/api/matches') {
       const rules = await rulesFor(q);
-      const ownerScope=admin?'':role==='scorer'?' WHERE m.scorer=?':role==='club'?
+      const ownerScope=admin || role==='umpire'?'':role==='scorer'?' WHERE m.scorer=?':role==='club'?
         ' WHERE (h.owner=? OR a.owner=?)':' WHERE (h.owner=? OR a.owner=? OR m.scorer=?)';
-      const params=admin?[]:role==='scorer'?[email]:role==='club'?[user,user]:[user,user,email];
+      const params=admin || role==='umpire'?[]:role==='scorer'?[email]:role==='club'?[user,user]:[user,user,email];
       if(role==='scorer') need(email,'Use a verified scorer account.',403);
-      const rows=await all(matchSelect+ownerScope+' ORDER BY m.starts',...params);
+      if(role==='umpire') need(email,'Use a verified umpire account.',403);
+      const accessible=await all(matchSelect+ownerScope+' ORDER BY m.starts',...params);
+      const rows=role==='umpire'?accessible.filter(row=>unpack(row).state.umpire===email):accessible;
       const id = url.searchParams.get('id');
       if (!id) {
         const teams=admin ? await groupTeams(all) : [];
-        const matches=rows.map(({id,home_name,away_name,starts,status,venue,stage})=>({id,home:home_name,away:away_name,starts,status,venue,stage}));
+        const matches=rows.map(({id,home_name,away_name,starts,status,venue,stage,scorer})=>
+          ({id,home:home_name,away:away_name,starts,status,venue,stage,...(admin?{scorer}:{})}));
         if (!admin) return reply({admin,rules,teams,matches});
         const semifinalPairs=semifinalPreview(tableFor(teams,rows.map(unpack),rules),rows,rules);
         const playoffRows=rows.filter(match=>match.stage==='Playoff');
@@ -166,7 +169,7 @@ export async function matchApi({path,method,url,body,user,email,admin,role,q,all
       need(row,'Match not found.',404);
       const match = unpack(row);
       const {home,away,state,status,version} = match;
-      const managed = role==='scorer' ? [] : [home,away].filter(team=>(team===home ? row.home_owner : row.away_owner)===user);
+      const managed = ['scorer','umpire'].includes(role) ? [] : [home,away].filter(team=>(team===home ? row.home_owner : row.away_owner)===user);
       const canScore = (!role || role==='scorer') && email && email===row.scorer;
       const squads = {};
       if (status==='Scheduled' && !state.toss) for (const team of managed) {
@@ -174,7 +177,10 @@ export async function matchApi({path,method,url,body,user,email,admin,role,q,all
       }
       const score = scoreMatch(state,home,away);
       return reply({version,status,home,away,names:{[home]:row.home_name,[away]:row.away_name},managed,
-        scorer:admin ? row.scorer : undefined, canScore:Boolean(canScore),admin, cutoff:rules?.cutoff,squads,
+        scorer:admin ? row.scorer : undefined,
+        umpire:admin ? state.umpire : undefined,
+        umpireReports:admin ? state.umpireReports || [] : role==='umpire' ? (state.umpireReports || []).filter(report=>report.email===email) : undefined,
+        canReport:role==='umpire' && email===state.umpire, canScore:Boolean(canScore),admin, cutoff:rules?.cutoff,squads,
         lineups:{[home]:safeLineup(state.lineups?.[home]),[away]:safeLineup(state.lineups?.[away])},
         toss:state.toss,events:canScore ? state.events || [] : [],
         canRedo:Boolean(canScore && status==='Live' && state.undoneEvents?.length),
@@ -231,8 +237,9 @@ export async function matchApi({path,method,url,body,user,email,admin,role,q,all
     const canScore = (!role || role==='scorer') && email && email===row.scorer;
     let {status,scorer,starts,venue} = row;
     const owner = body.team===home ? row.home_owner : body.team===away ? row.away_owner : null;
-    if (action==='lineup') need(role!=='scorer' && owner===user,'You must manage this team.',403);
-    else if (['approve','reopen','assign','reschedule'].includes(action)) need(admin,'Committee access is required.',403);
+    if (action==='umpire-report') need(role==='umpire' && email && email===state.umpire,'Only the assigned umpire can submit a report.',403);
+    else if (action==='lineup') need(!['scorer','umpire'].includes(role) && owner===user,'You must manage this team.',403);
+    else if (['approve','reopen','assign','reschedule','assign-umpire'].includes(action)) need(admin,'Committee access is required.',403);
     else need(canScore,'Only the assigned scorer can record this match.',403);
     const operation = JSON.stringify([user,body.op]);
     if ((state.operations || []).includes(operation)) return reply({ok:true,version:row.version});
@@ -240,7 +247,16 @@ export async function matchApi({path,method,url,body,user,email,admin,role,q,all
     const rules = await rulesFor(q);
     state.lineups ||= {};
     state.events ||= [];
-    if (action==='reschedule') {
+    if (action==='assign-umpire') {
+      const umpire=typeof body.umpire==='string'?body.umpire.trim().toLowerCase():'';
+      need(umpire.length<=254 && emailPattern.test(umpire),'Enter a valid umpire sign-in email.');
+      state.umpire=umpire;
+    } else if (action==='umpire-report') {
+      const report=typeof body.report==='string'?body.report.trim():'';
+      need(report.length>0 && report.length<=1500,'Enter a match report of up to 1,500 characters.');
+      state.umpireReports=[...(state.umpireReports || []).filter(item=>item.email!==email),
+        {email,report,submittedAt:new Date().toISOString()}];
+    } else if (action==='reschedule') {
       need(status==='Scheduled' && !state.toss,'A match can only be rescheduled before the toss.',409);
       starts=fixtureStart(body.starts);
       venue=typeof body.venue==='string' ? body.venue.trim() : '';
