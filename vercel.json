@@ -2,6 +2,10 @@
   "framework": null,
   "rewrites": [
     {
+      "source": "/umpire",
+      "destination": "/api/tdcds?__route=umpire&__page=1"
+    },
+    {
       "source": "/scorer",
       "destination": "/api/tdcds?__route=scorer&__page=1"
     },
